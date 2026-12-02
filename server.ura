@@ -1,0 +1,14 @@
+type Handler = fn(&Request) Response
+
+struct Route:
+    method String
+    path String
+    h Handler
+
+struct Http:
+    routes Array<Route>
+    server Server
+    ready bool
+
+    fn get(path String, h Handler):
+        self.routes.push({method: "GET", path: path, h: h})
