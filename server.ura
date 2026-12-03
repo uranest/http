@@ -12,3 +12,18 @@ struct Http:
 
     fn get(path String, h Handler):
         self.routes.push({method: "GET", path: path, h: h})
+
+    fn post(path String, h Handler):
+        self.routes.push({method: "POST", path: path, h: h})
+
+    fn put(path String, h Handler):
+        self.routes.push({method: "PUT", path: path, h: h})
+
+    fn delete(path String, h Handler):
+        self.routes.push({method: "DELETE", path: path, h: h})
+
+    fn mount(other Http):
+        i i32 = 0
+        while i < other.routes.size:
+            r Route
+            r = other.routes[i]
