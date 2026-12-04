@@ -27,3 +27,17 @@ struct Http:
         while i < other.routes.size:
             r Route
             r = other.routes[i]
+            self.routes.push(r)
+            i += 1
+
+    fn route_path(path String) String:
+        q i32 = path.find("?")
+        if q < 0:
+            return path
+        return path.substr(0, q)
+
+    fn find(method String, path String) i32:
+        clean String = self.route_path(path)
+        i i32 = 0
+        while i < self.routes.size:
+            r Route = self.routes[i]
