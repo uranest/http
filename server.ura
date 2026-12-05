@@ -41,3 +41,17 @@ struct Http:
         i i32 = 0
         while i < self.routes.size:
             r Route = self.routes[i]
+            if r.method == method and r.path == clean:
+                return i
+            i += 1
+        return -1
+
+    fn listen(port i32) Status:
+        match Server::create(port, 16):
+            case fail(e):
+                return Status::fail(e)
+            case pending():
+                return Status::fail("http: listen pending\n")
+            case ok(s):
+                self.server = s
+                self.ready = True
