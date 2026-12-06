@@ -55,3 +55,18 @@ struct Http:
             case ok(s):
                 self.server = s
                 self.ready = True
+
+        io::out($"http listen :{port}\n")
+        while True:
+            match self.accept_one():
+                case fail(e):
+                    io::err(e.chars())
+                case pending():
+                case ok(_):
+        return Status::ok(0)
+
+    fn accept_one() Status:
+        if not self.ready:
+            return Status::fail("http: not listening\n")
+
+        sock Socket
