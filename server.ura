@@ -70,3 +70,17 @@ struct Http:
             return Status::fail("http: not listening\n")
 
         sock Socket
+        match self.server.accept():
+            case fail(e):
+                return Status::fail(e)
+            case pending():
+                return Status::fail("http: accept pending\n")
+            case ok(s):
+                sock = s
+
+        raw String
+        match sock.recv(8192):
+            case fail(e):
+                sock.close()
+                return Status::fail(e)
+            case pending():
