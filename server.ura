@@ -84,3 +84,17 @@ struct Http:
                 sock.close()
                 return Status::fail(e)
             case pending():
+                sock.close()
+                return Status::fail("http: recv pending\n")
+            case ok(r):
+                raw = r
+
+        req Request
+        match Request::parse(raw, sock):
+            case fail(e):
+                sock.close()
+                return Status::fail(e)
+            case pending():
+                sock.close()
+                return Status::fail("http: parse pending\n")
+            case ok(parsed):
