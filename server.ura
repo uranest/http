@@ -98,3 +98,18 @@ struct Http:
                 sock.close()
                 return Status::fail("http: parse pending\n")
             case ok(parsed):
+                req = parsed
+
+        io::out($"{req.method} {req.path}\n")
+        at i32 = self.find(req.method, req.path)
+        if at < 0:
+            res Response = Response::status(404).html("not found\n")
+            return req.respond(&res)
+        h Handler = self.routes[at].h
+        res Response = h(&req)
+        return req.respond(&res)
+
+    fn close():
+        if self.ready:
+            self.server.close()
+            self.ready = False
