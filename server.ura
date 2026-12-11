@@ -113,3 +113,17 @@ struct Http:
         if self.ready:
             self.server.close()
             self.ready = False
+
+operator = (left &Http, right &Http):
+    left.routes = right.routes
+    left.server = right.server
+    left.ready = right.ready
+
+operator = (left &Route, right &Route):
+    left.method = right.method
+    left.path = right.path
+    left.h = right.h
+
+operator = (left &Server, right &Server):
+    left.socket = right.socket
+    left.address = right.address
