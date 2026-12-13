@@ -8,3 +8,14 @@ Small HTTP/1.1 server for Ura. Register routes, return a `Response`, listen.
        ▼
   ┌─────────┐     ┌──────────┐
   │  Http   │────▶│ Handler  │  →  Response
+  └─────────┘     └──────────┘
+       │
+       ▼
+    @/posix sockets
+```
+
+## Install
+
+```
+ura install http
+```
