@@ -19,3 +19,13 @@ Small HTTP/1.1 server for Ura. Register routes, return a `Response`, listen.
 ```
 ura install http
 ```
+
+Needs `@/core` and `@/posix`.
+
+## Mini server
+
+```ura
+use "@/core"
+use "@/http"
+
+app Http
