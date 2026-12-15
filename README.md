@@ -29,3 +29,13 @@ use "@/core"
 use "@/http"
 
 app Http
+app.get("/", req &Request) Response:
+    return Response::status(200).html("<h1>hi</h1>")
+
+app.listen(8080)
+```
+
+Then open `http://127.0.0.1:8080`.
+
+Trailing handler on `get` / `post` / … — no extra `fn`, no `main` required for the idea.
+
