@@ -39,3 +39,14 @@ Then open `http://127.0.0.1:8080`.
 
 Trailing handler on `get` / `post` / … — no extra `fn`, no `main` required for the idea.
 
+## Response helpers
+
+```ura
+Response::status(200).text("ok")
+Response::status(200).json("{\"ok\":true}")
+Response::status(404).html("<h1>missing</h1>")
+```
+
+## Methods
+
+| Call | Role |
