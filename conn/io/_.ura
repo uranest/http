@@ -1,0 +1,37 @@
+fn appendBytes(dst String, src String) String:
+    out String = dst
+    i i32 = 0
+    while i < src.size:
+        out.push(src.data[i])
+        i += 1
+    return out
+
+fn sendAll(text String) Status:
+    sent i32 = 0
+    while sent < text.size:
+        rest String = text.substr(sent, text.size - sent)
+        n i64 = cstd::send(self.fd, rest.data, (text.size - sent) as u64, 0)
+        if n <= 0:
+            return Status::fail("http: send failed\n")
+        sent += n as i32
+    return Status::ok(0)
+
+fn recvAll() Promise<String>:
+    text String
+    while True:
+        part String
+        part.resize(4096)
+        n i64 = cstd::recv(self.fd, part.data, 4096, 0)
+        if n < 0:
+            return Promise::fail("http: recv failed\n")
+        if n == 0:
+            break
+        part.resize(n as i32)
+        text = self.appendBytes(text, part)
+    return Promise::ok(text)
+
+fn close():
+    if self.fd < 0:
+        return
+    cstd::close(self.fd)
+    self.fd = -1

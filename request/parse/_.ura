@@ -1,0 +1,31 @@
+pub fn parse(raw String, socket Socket) Promise<Request>:
+    end i32 = raw.find("\r\n")
+    if end < 0:
+        return Promise::fail("http: bad request line\n")
+
+    line String = raw.substr(0, end)
+    sp1 i32 = line.find(" ")
+    if sp1 < 0:
+        return Promise::fail("http: missing method\n")
+
+    rest String = line.substr(sp1 + 1, line.size - sp1 - 1)
+    sp2 i32 = rest.find(" ")
+    if sp2 < 0:
+        return Promise::fail("http: missing path\n")
+
+    method String = line.substr(0, sp1)
+    path String = rest.substr(0, sp2)
+    version String = rest.substr(sp2 + 1, rest.size - sp2 - 1)
+
+    body String
+    sep i32 = raw.find("\r\n\r\n")
+    if sep >= 0:
+        body = raw.substr(sep + 4, raw.size - sep - 4)
+
+    return Promise::ok({
+        method: method,
+        path: path,
+        version: version,
+        body: body,
+        socket: socket
+    })

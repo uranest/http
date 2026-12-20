@@ -1,0 +1,50 @@
+fn get(path String, h Handler):
+    self.routes.push({method: "GET", path: path, h: h})
+
+fn post(path String, h Handler):
+    self.routes.push({method: "POST", path: path, h: h})
+
+fn put(path String, h Handler):
+    self.routes.push({method: "PUT", path: path, h: h})
+
+fn delete(path String, h Handler):
+    self.routes.push({method: "DELETE", path: path, h: h})
+
+fn patch(path String, h Handler):
+    self.routes.push({method: "PATCH", path: path, h: h})
+
+fn head(path String, h Handler):
+    self.routes.push({method: "HEAD", path: path, h: h})
+
+fn options(path String, h Handler):
+    self.routes.push({method: "OPTIONS", path: path, h: h})
+
+fn trace(path String, h Handler):
+    self.routes.push({method: "TRACE", path: path, h: h})
+
+fn connect(path String, h Handler):
+    self.routes.push({method: "CONNECT", path: path, h: h})
+
+fn mount(other Http):
+    i i32 = 0
+    while i < other.routes.size:
+        r Route
+        r = other.routes[i]
+        self.routes.push(r)
+        i += 1
+
+fn routePath(path String) String:
+    q i32 = path.find("?")
+    if q < 0:
+        return path
+    return path.substr(0, q)
+
+fn find(method String, path String) i32:
+    clean String = self.routePath(path)
+    i i32 = 0
+    while i < self.routes.size:
+        r Route = self.routes[i]
+        if r.method == method and r.path == clean:
+            return i
+        i += 1
+    return -1

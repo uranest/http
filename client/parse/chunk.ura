@@ -1,0 +1,52 @@
+fn parseHex(text String) i32:
+    n i32 = 0
+    i i32 = 0
+    while i < text.size:
+        c char = text.data[i]
+        v i32 = 0
+        if c >= '0' and c <= '9':
+            v = (c as i32) - ('0' as i32)
+        elif c >= 'a' and c <= 'f':
+            v = (c as i32) - ('a' as i32) + 10
+        elif c >= 'A' and c <= 'F':
+            v = (c as i32) - ('A' as i32) + 10
+        else:
+            break
+        n = n * 16 + v
+        i += 1
+    return n
+
+fn sliceBytes(src String, start i32, count i32) String:
+    out String
+    i i32 = 0
+    while i < count and start + i < src.size:
+        out.push(src.data[start + i])
+        i += 1
+    return out
+
+fn appendBytes(dst String, src String) String:
+    out String = dst
+    i i32 = 0
+    while i < src.size:
+        out.push(src.data[i])
+        i += 1
+    return out
+
+fn decodeChunked(body String) String:
+    out String
+    i i32 = 0
+    while i < body.size:
+        line String
+        while i < body.size and body.data[i] != '\r':
+            line.push(body.data[i])
+            i += 1
+        if i + 1 < body.size and body.data[i] == '\r':
+            i += 2
+        size i32 = self.parseHex(line)
+        if size <= 0:
+            break
+        out = self.appendBytes(out, self.sliceBytes(body, i, size))
+        i += size
+        if i + 1 < body.size and body.data[i] == '\r':
+            i += 2
+    return out

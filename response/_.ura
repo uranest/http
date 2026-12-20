@@ -1,0 +1,21 @@
+type Html = String
+type Body = String
+
+use "./status"
+use "./mime"
+
+struct Response:
+    status HttpStatus
+    mime Mime
+    data Body
+
+    pub fn status(code HttpStatus) Response:
+        return {status: code, mime: Mime::text, data: ""}
+
+    use "./body"
+    use "./wire"
+
+operator = (left &Response, right &Response):
+    left.status = right.status
+    left.mime = right.mime
+    left.data = right.data

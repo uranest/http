@@ -1,0 +1,40 @@
+use "./chunk"
+
+fn headerEnd(raw String) i32:
+    sep String = "\r\n\r\n"
+    return raw.find(sep.chars())
+
+fn headerValue(head String, name String) String:
+    key String = $"\r\n{name}:"
+    at i32 = head.find(key.chars())
+    if at < 0:
+        return ""
+    start i32 = at + key.size
+    while start < head.size and (head.data[start] == ' ' or head.data[start] == '\t'):
+        start += 1
+    end i32 = start
+    while end < head.size and head.data[end] != '\r':
+        end += 1
+    return head.substr(start, end - start)
+
+fn statusCode(head String) i32:
+    sp String = " "
+    at i32 = head.find(sp.chars())
+    if at < 0:
+        return 0
+    return cstd::atoi(head.substr(at + 1, 3).chars())
+
+fn parse(raw String) Promise<Reply>:
+    cut i32 = self.headerEnd(raw)
+    if cut < 0:
+        return Promise::fail("http: bad response\n")
+    head String = raw.substr(0, cut)
+    payload String = raw.substr(cut + 4, raw.size - cut - 4)
+    encoding String = self.headerValue(head, "Transfer-Encoding")
+    chunked String = "chunked"
+    if encoding.contains(chunked.chars()):
+        payload = self.decodeChunked(payload)
+    reply Reply
+    reply.status = self.statusCode(head) as HttpStatus
+    reply.body = payload
+    return Promise::ok(reply)

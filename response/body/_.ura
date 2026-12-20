@@ -1,0 +1,17 @@
+fn html(body Html) Response:
+    self.mime = Mime::html
+    self.data = body
+    return self
+
+fn json(body String) Response:
+    self.mime = Mime::json
+    self.data = body
+    return self
+
+fn json(node Json) Response:
+    return self.json(node.encode())
+
+fn text(body String) Response:
+    self.mime = Mime::text
+    self.data = body
+    return self

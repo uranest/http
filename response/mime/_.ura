@@ -1,0 +1,10 @@
+enum Mime:
+    html,
+    text,
+    json,
+
+operator $ (value &Mime) String:
+    match value:
+        case Mime::html: return "text/html; charset=utf-8"
+        case Mime::json: return "application/json; charset=utf-8"
+        case Mime::text: return "text/plain; charset=utf-8"

@@ -1,0 +1,74 @@
+struct Reply:
+    status HttpStatus
+    body String
+
+    fn json() Promise<Json>:
+        return Json::parse(self.body)
+
+    use "./parse"
+
+enum Target:
+    TCP
+    UNIX
+    BACKEND
+
+struct Client:
+    kind Target
+    host String
+    port i32
+    path String
+    fd i32
+
+    pub fn tcp(host String, port i32) Client:
+        client Client
+        client.kind = Target::TCP
+        client.host = host
+        client.port = port
+        client.fd = -1
+        return client
+
+    pub fn unix(path String) Client:
+        client Client
+        client.kind = Target::UNIX
+        client.path = path
+        client.fd = -1
+        return client
+
+    pub fn backend(fd i32) Client:
+        client Client
+        client.kind = Target::BACKEND
+        client.fd = fd
+        return client
+
+    use "./call"
+
+    fn get(path String) Promise<Reply>:
+        empty String
+        return self.call("GET", path, empty)
+
+    fn post(path String, body String) Promise<Reply>:
+        return self.call("POST", path, body)
+
+    fn post(path String, body Json) Promise<Reply>:
+        return self.call("POST", path, body)
+
+    fn put(path String, body String) Promise<Reply>:
+        return self.call("PUT", path, body)
+
+    fn put(path String, body Json) Promise<Reply>:
+        return self.call("PUT", path, body)
+
+    fn delete(path String) Promise<Reply>:
+        empty String
+        return self.call("DELETE", path, empty)
+
+operator = (left &Reply, right &Reply):
+    left.status = right.status
+    left.body = right.body
+
+operator = (left &Client, right &Client):
+    left.kind = right.kind
+    left.host = right.host
+    left.port = right.port
+    left.path = right.path
+    left.fd = right.fd

@@ -1,0 +1,34 @@
+fn reason() String:
+    match self.status:
+        case HttpStatus::ok:               return "OK"
+        case HttpStatus::created:          return "Created"
+        case HttpStatus::accepted:         return "Accepted"
+        case HttpStatus::noContent:        return "No Content"
+        case HttpStatus::moved:            return "Moved Permanently"
+        case HttpStatus::found:            return "Found"
+        case HttpStatus::notModified:      return "Not Modified"
+        case HttpStatus::badRequest:       return "Bad Request"
+        case HttpStatus::unauthorized:     return "Unauthorized"
+        case HttpStatus::forbidden:        return "Forbidden"
+        case HttpStatus::notFound:         return "Not Found"
+        case HttpStatus::methodNotAllowed: return "Method Not Allowed"
+        case HttpStatus::conflict:         return "Conflict"
+        case HttpStatus::unprocessable:    return "Unprocessable Entity"
+        case HttpStatus::internalError:    return "Internal Server Error"
+        case HttpStatus::badGateway:       return "Bad Gateway"
+        case HttpStatus::unavailable:      return "Service Unavailable"
+        case HttpStatus::cont:             return "Continue"
+        case HttpStatus::switching:        return "Switching Protocols"
+    return "OK"
+
+fn bytes() String:
+    reason String = self.reason()
+    code i32 = self.status as i32
+    out String = $"HTTP/1.1 {code} {reason}\r\n"
+    typeLine String = $"Content-Type: {self.mime}\r\n"
+    lenLine String = $"Content-Length: {self.data.size}\r\n"
+    out.join(typeLine.chars())
+    out.join(lenLine.chars())
+    out.join("Connection: close\r\n\r\n")
+    out.join(self.data.chars())
+    return out

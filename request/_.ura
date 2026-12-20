@@ -1,0 +1,16 @@
+struct Request:
+    method String
+    path String
+    version String
+    body String
+    socket Socket
+
+    use "./parse"
+    use "./send"
+
+operator = (left &Request, right &Request):
+    left.method = right.method
+    left.path = right.path
+    left.version = right.version
+    left.body = right.body
+    left.socket = right.socket

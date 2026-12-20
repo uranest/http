@@ -1,0 +1,16 @@
+fn json() Promise<Json>:
+    return Json::parse(self.body)
+
+fn respond(res &Response) Status:
+    wire String = res.bytes()
+    match self.socket.send(wire):
+        case fail(e):
+            return Status::fail(e)
+        case pending():
+            return Status::fail("http: send pending\n")
+        case ok(_):
+            self.socket.close()
+            return Status::ok(0)
+
+fn close():
+    self.socket.close()

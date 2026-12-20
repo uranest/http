@@ -1,0 +1,22 @@
+pub fn unix(path String) Promise<Conn>:
+    fd i32 = cstd::socket(cstd::AF_UNIX, cstd::SOCK_STREAM, 0)
+    if fd < 0:
+        return Promise::fail("http: unix socket failed\n")
+    addr Array<i8>
+    addr.resize(110)
+    i i32 = 0
+    while i < 110:
+        addr.data[i] = 0 as i8
+        i += 1
+    addr.data[0] = 1 as i8
+    i = 0
+    while i < path.size and i < 107:
+        addr.data[2 + i] = path.data[i] as i8
+        i += 1
+    sock &Addr = asAddr(addr.data as i8[])
+    if cstd::connect(fd, sock, 110) < 0:
+        cstd::close(fd)
+        return Promise::fail($"http: cannot connect to {path}\n")
+    conn Conn
+    conn.fd = fd
+    return Promise::ok(conn)

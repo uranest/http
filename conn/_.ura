@@ -1,0 +1,19 @@
+type Addr = cstd::sockaddr_in
+
+fn asAddr(data i8[]) &Addr:
+    return data as &Addr
+
+struct Conn:
+    fd i32
+
+    use "./io"
+    use "./tcp"
+    use "./unix"
+
+    pub fn backend(fd i32) Conn:
+        conn Conn
+        conn.fd = fd
+        return conn
+
+operator = (left &Conn, right &Conn):
+    left.fd = right.fd

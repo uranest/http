@@ -1,0 +1,58 @@
+fn open() Promise<Conn>:
+    match self.kind:
+        case Target::UNIX:
+            return Conn::unix(self.path)
+        case Target::TCP:
+            return Conn::tcp(self.host, self.port)
+        case Target::BACKEND:
+            return Promise::ok(Conn::backend(self.fd))
+
+fn call(method String, path String, body String) Promise<Reply>:
+    conn Conn
+    match self.open():
+        case fail(e):
+            return Promise::fail(e)
+        case pending():
+            return Promise::fail("http: connect pending\n")
+        case ok(got):
+            conn = got
+
+    req String = $"{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n"
+    if body.size > 0:
+        ctype String = "Content-Type: application/json\r\n"
+        req.join(ctype.chars())
+        clen String = $"Content-Length: {body.size}\r\n"
+        req.join(clen.chars())
+    blank String = "\r\n"
+    req.join(blank.chars())
+    if body.size > 0:
+        i i32 = 0
+        while i < body.size:
+            req.push(body.data[i])
+            i += 1
+
+    match conn.sendAll(req):
+        case fail(e):
+            conn.close()
+            return Promise::fail(e)
+        case pending():
+            conn.close()
+            return Promise::fail("http: send pending\n")
+        case ok(sent):
+
+    raw String
+    match conn.recvAll():
+        case fail(e):
+            conn.close()
+            return Promise::fail(e)
+        case pending():
+            conn.close()
+            return Promise::fail("http: recv pending\n")
+        case ok(got):
+            raw = got
+    conn.close()
+    reply Reply
+    return reply.parse(raw)
+
+fn call(method String, path String, body Json) Promise<Reply>:
+    return self.call(method, path, body.encode())
