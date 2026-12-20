@@ -1,21 +1,13 @@
 pub fn tcp(host String, port i32) Promise<Conn>:
-    addr Address
-    match Address::create(host, port):
-        case fail(e):
-            return Promise::fail(e)
-        case pending():
-            return Promise::fail("http: address pending\n")
-        case ok(got):
-            addr = got
+    addr Address = match Address::create(host, port):
+                   case fail(e):   return Promise::fail(e)
+                   case pending(): return Promise::fail("http: address pending\n")
+                   case ok(got):   got
 
-    sock Socket
-    match Socket::create():
-        case fail(e):
-            return Promise::fail(e)
-        case pending():
-            return Promise::fail("http: socket pending\n")
-        case ok(got):
-            sock = got
+    sock Socket = match Socket::create():
+                  case fail(e):   return Promise::fail(e)
+                  case pending(): return Promise::fail("http: socket pending\n")
+                  case ok(got):   got
 
     match sock.connect(&addr):
         case fail(e):

@@ -8,14 +8,10 @@ fn open() Promise<Conn>:
             return Promise::ok(Conn::backend(self.fd))
 
 fn call(method String, path String, body String) Promise<Reply>:
-    conn Conn
-    match self.open():
-        case fail(e):
-            return Promise::fail(e)
-        case pending():
-            return Promise::fail("http: connect pending\n")
-        case ok(got):
-            conn = got
+    conn Conn = match self.open():
+                case fail(e):   return Promise::fail(e)
+                case pending(): return Promise::fail("http: connect pending\n")
+                case ok(got):   got
 
     req String = $"{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n"
     if body.size > 0:
@@ -40,16 +36,15 @@ fn call(method String, path String, body String) Promise<Reply>:
             return Promise::fail("http: send pending\n")
         case ok(sent):
 
-    raw String
-    match conn.recvAll():
-        case fail(e):
-            conn.close()
-            return Promise::fail(e)
-        case pending():
-            conn.close()
-            return Promise::fail("http: recv pending\n")
-        case ok(got):
-            raw = got
+    raw String = match conn.recvAll():
+                 case fail(e):
+                     conn.close()
+                     return Promise::fail(e)
+                 case pending():
+                     conn.close()
+                     return Promise::fail("http: recv pending\n")
+                 case ok(got):
+                     got
     conn.close()
     reply Reply
     return reply.parse(raw)

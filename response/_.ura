@@ -8,9 +8,15 @@ struct Response:
     status HttpStatus
     mime Mime
     data Body
+    headers Array<Header>
 
     pub fn status(code HttpStatus) Response:
-        return {status: code, mime: Mime::text, data: ""}
+        empty Array<Header>
+        return {status: code, mime: Mime::text, data: "", headers: empty}
+
+    fn header(name String, value String) Response:
+        self.headers.push({name: name, value: value})
+        return self
 
     use "./body"
     use "./wire"
@@ -19,3 +25,4 @@ operator = (left &Response, right &Response):
     left.status = right.status
     left.mime = right.mime
     left.data = right.data
+    left.headers = right.headers

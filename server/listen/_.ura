@@ -1,12 +1,9 @@
 fn listen(port i32) Status:
-    match Server::create(port, 16):
-        case fail(e):
-            return Status::fail(e)
-        case pending():
-            return Status::fail("http: listen pending\n")
-        case ok(s):
-            self.server = s
-            self.ready = True
+    self.server = match Server::create(port, 16):
+                  case fail(e):   return Status::fail(e)
+                  case pending(): return Status::fail("http: listen pending\n")
+                  case ok(s):     s
+    self.ready = True
 
     io::out($"http listen :{port}\n")
     while True:
@@ -14,51 +11,51 @@ fn listen(port i32) Status:
             case fail(e):
                 io::err(e.chars())
             case pending():
-            case ok(_):
     return Status::ok(0)
 
 fn acceptOne() Status:
     if not self.ready:
         return Status::fail("http: not listening\n")
 
-    sock Socket
-    match self.server.accept():
-        case fail(e):
-            return Status::fail(e)
-        case pending():
-            return Status::fail("http: accept pending\n")
-        case ok(s):
-            sock = s
+    sock Socket = match self.server.accept():
+                  case fail(e):   return Status::fail(e)
+                  case pending(): return Status::fail("http: accept pending\n")
+                  case ok(s):     s
 
-    raw String
-    match sock.recv(8192):
-        case fail(e):
-            sock.close()
-            return Status::fail(e)
-        case pending():
-            sock.close()
-            return Status::fail("http: recv pending\n")
-        case ok(r):
-            raw = r
+    raw String = match sock.recv(8192):
+                 case fail(e):
+                     sock.close()
+                     return Status::fail(e)
+                 case pending():
+                     sock.close()
+                     return Status::fail("http: recv pending\n")
+                 case ok(r):
+                     r
 
-    req Request
-    match Request::parse(raw, sock):
-        case fail(e):
-            sock.close()
-            return Status::fail(e)
-        case pending():
-            sock.close()
-            return Status::fail("http: parse pending\n")
-        case ok(parsed):
-            req = parsed
+    req Request = match Request::parse(raw, sock):
+                  case fail(e):
+                      sock.close()
+                      return Status::fail(e)
+                  case pending():
+                      sock.close()
+                      return Status::fail("http: parse pending\n")
+                  case ok(parsed):
+                      parsed
 
     io::out($"{req.method} {req.path}\n")
-    at i32 = self.find(req.method, req.path)
+    if req.method == "OPTIONS" and self.allowOrigin.size > 0:
+        pre Response = Response::status(HttpStatus::noContent)
+        pre = self.applyCors(&req, pre)
+        return req.respond(&pre)
+
+    at i32 = self.bind(req.method, req.path, &req)
     if at < 0:
-        res Response = Response::status(HttpStatus::notFound).html("not found\n")
-        return req.respond(&res)
+        miss Response = Response::status(HttpStatus::notFound).html("not found\n")
+        miss = self.applyCors(&req, miss)
+        return req.respond(&miss)
     h Handler = self.routes[at].h
     res Response = h(&req)
+    res = self.applyCors(&req, res)
     return req.respond(&res)
 
 fn close():

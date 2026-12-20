@@ -9,14 +9,80 @@ struct Http:
     routes Array<Route>
     server Server
     ready bool
+    allowOrigin Array<String>
+    allowMethods Array<String>
+    allowHeaders Array<String>
 
     use "./route"
     use "./listen"
+
+    fn cors(origins Array<String>):
+        self.allowOrigin = origins
+        if self.allowMethods.size == 0:
+            self.allowMethods.push("GET")
+            self.allowMethods.push("POST")
+            self.allowMethods.push("PUT")
+            self.allowMethods.push("PATCH")
+            self.allowMethods.push("DELETE")
+            self.allowMethods.push("OPTIONS")
+        if self.allowHeaders.size == 0:
+            self.allowHeaders.push("Content-Type")
+            self.allowHeaders.push("Authorization")
+            self.allowHeaders.push("Accept")
+
+    fn joinCors(items Array<String>) String:
+        out String
+        i i32 = 0
+        while i < items.size:
+            if i > 0:
+                out.join(", ")
+            item String
+            item = items[i]
+            out = out + item
+            i += 1
+        return out
+
+    fn corsOrigin(req &Request) String:
+        star String = "*"
+        i i32 = 0
+        while i < self.allowOrigin.size:
+            if self.allowOrigin[i] == star:
+                return star
+            i += 1
+        origin String = req.header("origin")
+        i = 0
+        while i < self.allowOrigin.size:
+            if self.allowOrigin[i] == origin:
+                return origin
+            i += 1
+        if self.allowOrigin.size > 0:
+            first String
+            first = self.allowOrigin[0]
+            return first
+        empty String
+        return empty
+
+    fn applyCors(req &Request, res Response) Response:
+        if self.allowOrigin.size == 0:
+            return res
+        allow String = self.corsOrigin(req)
+        methods String = self.joinCors(self.allowMethods)
+        headers String = self.joinCors(self.allowHeaders)
+        out Response = res
+        out = out.header("Access-Control-Allow-Origin", allow)
+        out = out.header("Access-Control-Allow-Methods", methods)
+        out = out.header("Access-Control-Allow-Headers", headers)
+        vary String = "Origin"
+        out = out.header("Vary", vary)
+        return out
 
 operator = (left &Http, right &Http):
     left.routes = right.routes
     left.server = right.server
     left.ready = right.ready
+    left.allowOrigin = right.allowOrigin
+    left.allowMethods = right.allowMethods
+    left.allowHeaders = right.allowHeaders
 
 operator = (left &Route, right &Route):
     left.method = right.method

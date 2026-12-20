@@ -39,6 +39,43 @@ fn routePath(path String) String:
         return path
     return path.substr(0, q)
 
+fn splitPath(path String) Array<String>:
+    parts Array<String>
+    i i32 = 0
+    while i < path.size:
+        while i < path.size and path.data[i] == '/':
+            i += 1
+        if i >= path.size:
+            break
+        start i32 = i
+        while i < path.size and path.data[i] != '/':
+            i += 1
+        parts.push(path.substr(start, i - start))
+    return parts
+
+fn matchParams(pattern String, path String, params &Array<Header>) bool:
+    want Array<String> = self.splitPath(pattern)
+    got Array<String> = self.splitPath(path)
+    if want.size != got.size:
+        return False
+    found Array<Header>
+    i i32 = 0
+    while i < want.size:
+        part String = want[i]
+        if part.size > 0 and part.data[0] == ':':
+            name String = part.substr(1, part.size - 1)
+            found.push({name: name, value: got[i]})
+        else:
+            if part != got[i]:
+                return False
+        i += 1
+    params.clear()
+    i = 0
+    while i < found.size:
+        params.push(found[i])
+        i += 1
+    return True
+
 fn find(method String, path String) i32:
     clean String = self.routePath(path)
     i i32 = 0
@@ -46,5 +83,19 @@ fn find(method String, path String) i32:
         r Route = self.routes[i]
         if r.method == method and r.path == clean:
             return i
+        i += 1
+    return -1
+
+fn bind(method String, path String, req &Request) i32:
+    at i32 = self.find(method, path)
+    if at >= 0:
+        return at
+    clean String = self.routePath(path)
+    i i32 = 0
+    while i < self.routes.size:
+        r Route = self.routes[i]
+        if r.method == method:
+            if self.matchParams(r.path, clean, &req.params):
+                return i
         i += 1
     return -1

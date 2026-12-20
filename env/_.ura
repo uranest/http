@@ -1,0 +1,62 @@
+fn unquote(value String) String:
+    if value.size < 2:
+        return value
+    first char = value.data[0]
+    last char = value.data[value.size - 1]
+    same bool = first == last
+    quoted bool = first == '"' or first == '\''
+    if same and quoted:
+        return value.substr(1, value.size - 2)
+    return value
+
+fn applyLine(line String) Status:
+    text String = line.trim()
+    if text.size == 0:
+        return Status::ok(0)
+    if text.startsWith("#"):
+        return Status::ok(0)
+    if text.startsWith("export "):
+        text = text.substr(7, text.size - 7).trim()
+    eq i32 = text.find("=")
+    if eq <= 0:
+        return Status::fail("import: expected KEY=value\n")
+    key String = text.substr(0, eq).trim()
+    if key.size == 0:
+        return Status::fail("import: expected KEY=value\n")
+    value String = text.substr(eq + 1, text.size - eq - 1).trim()
+    value = unquote(value)
+    if env::has(key):
+        return Status::ok(0)
+    env::set(key, value)
+    return Status::ok(0)
+
+fn loadEnv(raw String) Status:
+    line String
+    i i32 = 0
+    while i <= raw.size:
+        atEnd bool = i == raw.size
+        isNl bool = False
+        if not atEnd:
+            isNl = raw.data[i] == '\n'
+        if atEnd or isNl:
+            match applyLine(line):
+                case fail(e):
+                    return Status::fail(e)
+                case pending():
+                    return Status::fail("import: pending\n")
+            line = ""
+        else:
+            line.push(raw.data[i])
+        i += 1
+    return Status::ok(0)
+
+fn import(path String) Status:
+    file File = match File::open(path):
+                case fail(e):   return Status::fail(e)
+                case pending(): return Status::fail($"import {path}: pending\n")
+                case ok(got):   got
+    raw String = match file.readfull():
+                 case fail(e):   return Status::fail(e)
+                 case pending(): return Status::fail($"import {path}: pending\n")
+                 case ok(text):  text
+    return loadEnv(raw)

@@ -4,9 +4,30 @@ struct Request:
     version String
     body String
     socket Socket
+    headers Array<Header>
+    params Array<Header>
 
     use "./parse"
     use "./send"
+
+    fn header(name String) String:
+        key String = name.lower()
+        i i32 = 0
+        while i < self.headers.size:
+            if self.headers[i].name == key:
+                return self.headers[i].value
+            i += 1
+        empty String
+        return empty
+
+    fn param(name String) String:
+        i i32 = 0
+        while i < self.params.size:
+            if self.params[i].name == name:
+                return self.params[i].value
+            i += 1
+        empty String
+        return empty
 
 operator = (left &Request, right &Request):
     left.method = right.method
@@ -14,3 +35,5 @@ operator = (left &Request, right &Request):
     left.version = right.version
     left.body = right.body
     left.socket = right.socket
+    left.headers = right.headers
+    left.params = right.params

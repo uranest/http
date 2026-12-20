@@ -8,9 +8,8 @@ fn respond(res &Response) Status:
             return Status::fail(e)
         case pending():
             return Status::fail("http: send pending\n")
-        case ok(_):
-            self.socket.close()
-            return Status::ok(0)
+    self.socket.close()
+    return Status::ok(0)
 
 fn close():
     self.socket.close()

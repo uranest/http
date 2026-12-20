@@ -1,0 +1,7 @@
+struct Header:
+    name String
+    value String
+
+operator = (left &Header, right &Header):
+    left.name = right.name
+    left.value = right.value
