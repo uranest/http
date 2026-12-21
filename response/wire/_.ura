@@ -36,5 +36,5 @@ fn bytes() String:
         out.join($line)
     out.join("Connection: close\r\n\r\n")
     if self.data.size > 0:
-        out.join($self.data)
+        out += self.data
     return out

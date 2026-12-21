@@ -5,18 +5,30 @@ struct Route:
     path String
     h Handler
 
+struct ApiNote:
+    method String
+    path String
+    input String
+    output String
+    inputDoc Json
+    outputDoc Json
+
 struct Http:
     routes Array<Route>
+    notes Array<ApiNote>
     server Server
     ready bool
     allowOrigin Array<String>
     allowMethods Array<String>
     allowHeaders Array<String>
+    onMiss Handler
+    hasMiss bool
 
     use "./route"
+    use "./docs"
     use "./listen"
 
-    fn cors(origins Array<String>):
+    fn cors(origins Array<String>) Http:
         self.allowOrigin = origins
         if self.allowMethods.size == 0:
             self.allowMethods.push("GET")
@@ -29,6 +41,7 @@ struct Http:
             self.allowHeaders.push("Content-Type")
             self.allowHeaders.push("Authorization")
             self.allowHeaders.push("Accept")
+        return self
 
     fn joinCors(items Array<String>) String:
         out String
@@ -72,16 +85,27 @@ struct Http:
 
 operator = (left &Http, right &Http):
     left.routes = right.routes
+    left.notes = right.notes
     left.server = right.server
     left.ready = right.ready
     left.allowOrigin = right.allowOrigin
     left.allowMethods = right.allowMethods
     left.allowHeaders = right.allowHeaders
+    left.onMiss = right.onMiss
+    left.hasMiss = right.hasMiss
 
 operator = (left &Route, right &Route):
     left.method = right.method
     left.path = right.path
     left.h = right.h
+
+operator = (left &ApiNote, right &ApiNote):
+    left.method = right.method
+    left.path = right.path
+    left.input = right.input
+    left.output = right.output
+    left.inputDoc = right.inputDoc
+    left.outputDoc = right.outputDoc
 
 operator = (left &Server, right &Server):
     left.socket = right.socket

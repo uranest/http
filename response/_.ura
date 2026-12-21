@@ -3,6 +3,7 @@ type Body = String
 
 use "./status"
 use "./mime"
+use "./json"
 
 struct Response:
     status HttpStatus
@@ -13,6 +14,18 @@ struct Response:
     pub fn status(code HttpStatus) Response:
         empty Array<Header>
         return {status: code, mime: Mime::text, data: "", headers: empty}
+
+    pub fn ok() Response:
+        return Response::status(HttpStatus::ok)
+
+    pub fn badRequest() Response:
+        return Response::status(HttpStatus::badRequest)
+
+    pub fn notFound() Response:
+        return Response::status(HttpStatus::notFound)
+
+    pub fn internalError() Response:
+        return Response::status(HttpStatus::internalError)
 
     fn header(name String, value String) Response:
         self.headers.push({name: name, value: value})

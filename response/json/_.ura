@@ -1,0 +1,12 @@
+spec JsonReply:
+    ok()
+    fail(error String)
+
+fn jsonReply(reply &JsonReply) Json:
+    node Json = Json::object()
+    match reply:
+        case ok():
+            node.put("ok", Json::flag(True))
+        case fail(error):
+            node.put("error", Json::text(error))
+    return node

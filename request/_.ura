@@ -25,6 +25,12 @@ struct Request:
         empty String
         return empty
 
+    fn route() String:
+        q i32 = self.path.find("?")
+        if q < 0:
+            return self.path
+        return self.path.substr(0, q)
+
 operator = (left &Request, right &Request):
     left.method = right.method
     left.path = right.path

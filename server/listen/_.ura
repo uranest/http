@@ -49,7 +49,16 @@ fn acceptOne() Status:
         return req.respond(&pre)
 
     at i32 = self.bind(req.method, req.path, &req)
+    if at < 0 and self.wantsDocs(&req):
+        docs Response = self.docsReply(&req)
+        docs = self.applyCors(&req, docs)
+        return req.respond(&docs)
     if at < 0:
+        if self.hasMiss:
+            missH Handler = self.onMiss
+            hit Response = missH(&req)
+            hit = self.applyCors(&req, hit)
+            return req.respond(&hit)
         miss Response = Response::status(HttpStatus::notFound).html("not found\n")
         miss = self.applyCors(&req, miss)
         return req.respond(&miss)

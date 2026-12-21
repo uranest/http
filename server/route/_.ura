@@ -1,35 +1,54 @@
-fn get(path String, h Handler):
+fn get(path String, h Handler) Http:
     self.routes.push({method: "GET", path: path, h: h})
+    return self
 
-fn post(path String, h Handler):
+fn post(path String, h Handler) Http:
     self.routes.push({method: "POST", path: path, h: h})
+    return self
 
-fn put(path String, h Handler):
+fn put(path String, h Handler) Http:
     self.routes.push({method: "PUT", path: path, h: h})
+    return self
 
-fn delete(path String, h Handler):
+fn delete(path String, h Handler) Http:
     self.routes.push({method: "DELETE", path: path, h: h})
+    return self
 
-fn patch(path String, h Handler):
+fn patch(path String, h Handler) Http:
     self.routes.push({method: "PATCH", path: path, h: h})
+    return self
 
-fn head(path String, h Handler):
+fn head(path String, h Handler) Http:
     self.routes.push({method: "HEAD", path: path, h: h})
+    return self
 
-fn options(path String, h Handler):
+fn options(path String, h Handler) Http:
     self.routes.push({method: "OPTIONS", path: path, h: h})
+    return self
 
-fn trace(path String, h Handler):
+fn trace(path String, h Handler) Http:
     self.routes.push({method: "TRACE", path: path, h: h})
+    return self
 
-fn connect(path String, h Handler):
+fn connect(path String, h Handler) Http:
     self.routes.push({method: "CONNECT", path: path, h: h})
+    return self
 
-fn mount(other Http):
+fn fallback(h Handler) Http:
+    self.onMiss = h
+    self.hasMiss = True
+    return self
+
+fn mount(other Http) Http:
     for i in Range::new(0, other.routes.size):
         r Route
         r = other.routes[i]
         self.routes.push(r)
+    for i in Range::new(0, other.notes.size):
+        item ApiNote
+        item = other.notes[i]
+        self.notes.push(item)
+    return self
 
 fn routePath(path String) String:
     q i32 = path.find("?")

@@ -11,7 +11,35 @@ fn json(body String) Response:
 fn json(node Json) Response:
     return self.json(node.encode())
 
+fn reply(body &JsonReply) Response:
+    return self.json(jsonReply(body))
+
 fn text(body String) Response:
     self.mime = Mime::text
     self.data = body
     return self
+
+fn file(path String) Response:
+    file File = match File::open(path):
+                case fail(_):
+                    return Response::status(HttpStatus::notFound)
+                        .html("not found\n")
+                case pending():
+                    return Response::status(
+                        HttpStatus::internalError
+                    ).html("pending\n")
+                case ok(got):
+                    got
+    body String = match file.readfull():
+                  case fail(_):
+                      return Response::status(HttpStatus::notFound)
+                          .html("not found\n")
+                  case pending():
+                      return Response::status(
+                          HttpStatus::internalError
+                      ).html("pending\n")
+                  case ok(text):
+                      text
+    res Response = Response::status(HttpStatus::ok).text(body)
+    res.mime = mimeOf(path)
+    return res

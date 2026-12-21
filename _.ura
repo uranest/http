@@ -4,6 +4,7 @@
 //     app.get("/", req &Request) Response:
 //         return Response::status(HttpStatus::ok).html("<h1>hi</h1>")
 //     app.listen(8080)
+//     GET /docs lists every route with its input and output.
 //
 //     client Client = Client::unix("/var/run/docker.sock")
 //     match client.get("/_ping"):

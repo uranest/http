@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/uranest/math/main/logo.png" width="110" alt="Ura">
+  <img src="https://raw.githubusercontent.com/uranest/core/main/assets/logo.png" width="110" alt="Ura">
 </p>
 
 <h1 align="center">http</h1>
@@ -42,10 +42,11 @@ use "@/http"
 app Http
 app.cors(["http://127.0.0.1:4321"])
 app.get("/", req &Request) Response:
-    return Response::status(HttpStatus::ok).html("<h1>hi</h1>")
+    return Response::ok().html("<h1>hi</h1>")
 app.get("/slots/:id", req &Request) Response:
     id String = req.param("id")
     return Response::status(HttpStatus::ok).json($"{\"id\":\"{id}\"}")
+app.docGet<Slot>("/slots/:id")
 app.post("/echo", req &Request) Response:
     match req.json():
         case ok(doc):
@@ -80,17 +81,21 @@ match unix.get("/_ping"):
 
 | Call | Result |
 |---|---|
-| `app.get/post/put/delete(path, h)` | register route; `:name` captures a path param |
-| `app.cors(origins)` | allow those browser origins, and answer `OPTIONS` preflight |
+| `app.get/post/put/delete(path, h)` | register route and return `Http` for chaining; `:name` captures a path param |
+| `app.cors(origins)` / `mount` / `fallback` | chain on `Http`; assign the result back to keep every step |
 | `req.header(name)` / `req.param(name)` | request header or path param |
 | `res.header(name, value)` | extra response header |
 | `import(path)` | load `KEY=value` lines from that file into the environment |
+| `app.docGet<T>(path)` / `docList<T>(path)` / `docPost<T>(path)` | name the output or input DTO for `/docs` |
+| `GET /docs` / `GET /docs.json` | route list with input and output shapes |
 | `app.listen(port)` | bind + accept loop |
 | `Client::tcp/unix/backend` | client on that backend |
 | `client.get/post/put/delete/call` | `Promise<Reply>` |
 | `reply.status` / `reply.body` | response |
 | `req.json()` / `reply.json()` | `Promise<Json>` |
 | `Response.json(String)` / `Response.json(Json)` | JSON reply body |
+| `Response::ok()` / `badRequest()` / `notFound()` / `internalError()` | status, then chain `.json(...)` or `.reply(...)` |
+| `JsonReply::ok()` / `JsonReply::fail(text)` | ok or fail JSON body |
 | `client.post/put/call` with `String` or `Json` | send that body |
 | `Conn::tcp/unix/backend` | one connection |
 
@@ -100,7 +105,8 @@ match unix.get("/_ping"):
 ura install http
 ```
 
-## Examples
+## Used by
 
-This is a reusable library. It stays in [uranest](https://github.com/uranest).
-Apps and demos that use it live on [mohammedhrima](https://github.com/mohammedhrima).
+This library stays in [uranest](https://github.com/uranest). These apps use it:
+
+- [Atelier](https://github.com/mohammedhrima/booking) — Open studios, held sessions, and notes.

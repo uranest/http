@@ -1,0 +1,50 @@
+fn doc(
+    method String,
+    path String,
+    input String,
+    output String,
+    inputDoc Json,
+    outputDoc Json
+) Http:
+    item ApiNote
+    item.method = method
+    item.path = path
+    item.input = input
+    item.output = output
+    item.inputDoc = inputDoc
+    item.outputDoc = outputDoc
+    self.notes.push(item)
+    return self
+
+template<T>:
+    fn docGet(path String) Http:
+        sample T
+        empty Json = Json::object()
+        return self.doc("GET", path, "", typeof(sample), empty, sample.json())
+
+template<T>:
+    fn docList(path String) Http:
+        sample T
+        rows Json = Json::array()
+        rows.add(sample.json())
+        empty Json = Json::object()
+        name String = typeof(sample)
+        return self.doc("GET", path, "", $"{name}[]", empty, rows)
+
+template<T>:
+    fn docPost(path String) Http:
+        sample T
+        ok Json = Json::object()
+        ok.put("ok", Json::flag(True))
+        fail Json = Json::object()
+        fail.put("error", Json::text("reason"))
+        out Json = Json::array()
+        out.add(ok)
+        out.add(fail)
+        return self.doc("POST", path, typeof(sample), "JsonReply", sample.json(), out)
+
+fn findNote(method String, path String) i32:
+    for i in Range::new(0, self.notes.size):
+        if self.notes[i].method == method and self.notes[i].path == path:
+            return i
+    return -1

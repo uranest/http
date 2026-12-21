@@ -2,9 +2,52 @@ enum Mime:
     html,
     text,
     json,
+    js,
+    css,
+    svg,
+    jpeg,
+    png,
+    webp,
+    ico,
 
 operator $ (value &Mime) String:
     match value:
         case Mime::html: return "text/html; charset=utf-8"
         case Mime::json: return "application/json; charset=utf-8"
         case Mime::text: return "text/plain; charset=utf-8"
+        case Mime::js: return "application/javascript; charset=utf-8"
+        case Mime::css: return "text/css; charset=utf-8"
+        case Mime::svg: return "image/svg+xml; charset=utf-8"
+        case Mime::jpeg: return "image/jpeg"
+        case Mime::png: return "image/png"
+        case Mime::webp: return "image/webp"
+        case Mime::ico: return "image/x-icon"
+
+fn endsWith(path String, ext String) bool:
+    if path.size < ext.size:
+        return False
+    start i32 = path.size - ext.size
+    return path.substr(start, ext.size) == ext
+
+fn mimeOf(path String) Mime:
+    if endsWith(path, ".html"):
+        return Mime::html
+    if endsWith(path, ".js"):
+        return Mime::js
+    if endsWith(path, ".css"):
+        return Mime::css
+    if endsWith(path, ".json"):
+        return Mime::json
+    if endsWith(path, ".svg"):
+        return Mime::svg
+    if endsWith(path, ".jpg"):
+        return Mime::jpeg
+    if endsWith(path, ".jpeg"):
+        return Mime::jpeg
+    if endsWith(path, ".png"):
+        return Mime::png
+    if endsWith(path, ".webp"):
+        return Mime::webp
+    if endsWith(path, ".ico"):
+        return Mime::ico
+    return Mime::text
