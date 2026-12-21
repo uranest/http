@@ -1,0 +1,45 @@
+fn servePeer(at i32) Status:
+    if at < 0 or at >= self.peerCount:
+        return Status::fail("http: bad peer\n")
+
+    fill Status = self.fillPeer(&self.peerMem[at])
+    match fill:
+        case fail(e):
+            return Status::fail(e)
+        case pending():
+            return Status::fail("http: read pending\n")
+        case ok():
+    if not self.requestReady(self.peerMem[at].raw):
+        return Status::ok()
+
+    sock Socket
+    sock.fd = self.peerMem[at].fd
+    raw String = self.takeRequest(&self.peerMem[at])
+    parsed Promise<Request> = Request::parse(raw, sock)
+    req Request = match parsed:
+                  case fail(e):
+                      return Status::fail(e)
+                  case pending():
+                      return Status::fail("http: parse pending\n")
+                  case ok(got):
+                      got
+
+    closeNow bool = req.wantsClose()
+    res Response = self.handleReq(&req)
+    if req.method == "HEAD":
+        res.omit = True
+    res.keep = not closeNow
+    sent Status = self.reply(&req, &res)
+    match sent:
+        case fail(e):
+            return Status::fail(e)
+        case pending():
+            return Status::fail("http: send pending\n")
+        case ok():
+    self.peerMem[at].seen = time::now()
+    if closeNow:
+        self.peerMem[at].kept = -1
+        self.peerMem[at].fd = -1
+        return Status::ok()
+    self.peerMem[at].kept += 1
+    return Status::ok()

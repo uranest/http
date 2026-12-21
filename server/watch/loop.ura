@@ -1,0 +1,31 @@
+fn loadWatch():
+    self.watch.fds.clear()
+    self.watch.add(self.server.socket.fd)
+    if self.wakeRead >= 0:
+        self.watch.add(self.wakeRead)
+    for i in Range::new(0, self.peerCount):
+        if self.peerMem[i].live and not self.peerMem[i].busy and self.peerMem[i].fd >= 0:
+            self.watch.add(self.peerMem[i].fd)
+
+fn watchLoop():
+    while self.live:
+        self.lock.lock()
+        self.reapIdle()
+        self.loadWatch()
+        snap Watch
+        snap.fds = self.watch.fds
+        self.lock.unlock()
+
+        waited Promise<Array<i32>> = snap.wait(1000)
+        ready Array<i32>
+        match waited:
+            case fail(e):
+                io::err(e.chars())
+            case pending():
+            case ok(got):
+                ready = got
+
+        self.lock.lock()
+        for i in Range::new(0, ready.size):
+            self.markReady(ready[i])
+        self.lock.unlock()

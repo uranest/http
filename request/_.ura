@@ -4,32 +4,50 @@ struct Request:
     version String
     body String
     socket Socket
-    headers Array<Header>
-    params Array<Header>
+    headers Map<String, String>
+    params Map<String, String>
+    args Map<String, String>
 
     use "./parse"
     use "./send"
+    use "./cookie"
 
     fn header(name String) String:
-        key String = name.lower()
-        for i in Range::new(0, self.headers.size):
-            if self.headers[i].name == key:
-                return self.headers[i].value
-        empty String
-        return empty
+        return headerGet(&self.headers, name)
+
+    fn header(name String, value String):
+        headerPut(&self.headers, name, value)
+
+    fn hasHeader(name String) bool:
+        return headerHas(&self.headers, name)
 
     fn param(name String) String:
-        for i in Range::new(0, self.params.size):
-            if self.params[i].name == name:
-                return self.params[i].value
+        return headerGet(&self.params, name)
+
+    fn query(name String) String:
         empty String
-        return empty
+        match self.args.get(name):
+            case some(value):
+                return value
+            case none():
+                return empty
+
+    fn hasQuery(name String) bool:
+        return self.args.contains(name)
 
     fn route() String:
         q i32 = self.path.find("?")
         if q < 0:
             return self.path
         return self.path.substr(0, q)
+
+    fn wantsClose() bool:
+        conn String = self.header("connection").trim().lower()
+        if conn.find("close") >= 0:
+            return True
+        if self.version.find("1.0") >= 0 and conn.find("keep-alive") < 0:
+            return True
+        return False
 
 operator = (left &Request, right &Request):
     left.method = right.method
@@ -39,3 +57,4 @@ operator = (left &Request, right &Request):
     left.socket = right.socket
     left.headers = right.headers
     left.params = right.params
+    left.args = right.args

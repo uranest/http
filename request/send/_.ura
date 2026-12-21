@@ -1,14 +1,51 @@
 fn json() Promise<Json>:
     return Json::parse(self.body)
 
+fn doc() Promise<Json>:
+    got Json = match self.json():
+               case fail(e):
+                   return Promise::fail(e)
+               case pending():
+                   return Promise::pending()
+               case ok(node):
+                   node
+    if got.kind != JsonKind::MAP:
+        return Promise::fail("http: input wants an object\n")
+    return Promise::ok(got)
+
+fn need(keys Array<String>) Promise<Json>:
+    doc Json = match self.doc():
+               case fail(e):
+                   return Promise::fail(e)
+               case pending():
+                   return Promise::pending()
+               case ok(got):
+                   got
+    gone Array<String> = doc.miss(keys)
+    if gone.size > 0:
+        return Promise::fail("http: missing field\n")
+    return Promise::ok(doc)
+
+fn scheme() String:
+    forwarded String = self.header("x-forwarded-proto").trim().lower()
+    https String = "https"
+    if forwarded == https:
+        return https
+    return "http"
+
+fn secure() bool:
+    return self.scheme() == "https"
+
 fn respond(res &Response) Status:
     wire String = res.bytes()
-    match self.socket.send(wire):
+    match self.socket.sendAll(wire):
         case fail(e):
             return Status::fail(e)
         case pending():
             return Status::fail("http: send pending\n")
-    self.socket.close()
+        case ok():
+    if not res.keep:
+        self.socket.close()
     return Status::ok()
 
 fn close():

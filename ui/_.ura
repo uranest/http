@@ -1,0 +1,44 @@
+fn isApi(path String) bool:
+    if path.size < 4:
+        return False
+    return path.substr(0, 4) == "/api"
+
+fn hasDotDot(path String) bool:
+    return path.find("..") >= 0
+
+fn lastHasDot(path String) bool:
+    i i32 = path.size - 1
+    while i >= 0:
+        if path.data[i] == '/':
+            return False
+        if path.data[i] == '.':
+            return True
+        i -= 1
+    return False
+
+fn notFound() Response:
+    return Response::notFound().html("not found\n")
+
+fn serveUi(req &Request) Response:
+    path String = req.route()
+    if isApi(path):
+        fail JsonReply = JsonReply::fail("not found")
+        return Response::notFound().reply(&fail)
+    if hasDotDot(path):
+        return notFound()
+
+    rel String = path
+    if rel == "/":
+        rel = "/index.html"
+    filePath String = $"frontend/out{rel}"
+
+    if fs::isFile(filePath):
+        return Response::ok().file(filePath)
+    if fs::isDir(filePath):
+        indexPath String = $"{filePath}/index.html"
+        if fs::isFile(indexPath):
+            return Response::ok().file(indexPath)
+
+    if lastHasDot(path):
+        return notFound()
+    return Response::ok().file("frontend/out/index.html")

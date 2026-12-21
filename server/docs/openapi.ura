@@ -1,0 +1,167 @@
+fn openPath(path String) String:
+    out String
+    i i32 = 0
+    while i < path.size:
+        if path.data[i] == ':':
+            out.push('{')
+            i += 1
+            while i < path.size and path.data[i] != '/':
+                out.push(path.data[i])
+                i += 1
+            out.push('}')
+        else:
+            out.push(path.data[i])
+            i += 1
+    return out
+
+fn pathKeys(path String) Array<String>:
+    keys Array<String>
+    parts Array<String> = self.splitPath(path)
+    for i in Range::new(0, parts.size):
+        part String
+        part = parts[i]
+        if part.size > 0 and part.data[0] == ':':
+            keys.push(part.substr(1, part.size - 1))
+    return keys
+
+fn schemaOf(node Json) Json:
+    shape Json = Json::object()
+    if node.kind == JsonKind::NIL:
+        shape.put("nullable", Json::flag(True))
+        return shape
+    if node.kind == JsonKind::FLAG:
+        shape.put("type", Json::text("boolean"))
+        return shape
+    if node.kind == JsonKind::NUM:
+        shape.put("type", Json::text("integer"))
+        return shape
+    if node.kind == JsonKind::TEXT:
+        shape.put("type", Json::text("string"))
+        return shape
+    if node.kind == JsonKind::LIST:
+        shape.put("type", Json::text("array"))
+        if node.list.size > 0:
+            shape.put("items", self.schemaOf(node.list[0]))
+        else:
+            empty Json = Json::object()
+            shape.put("items", empty)
+        return shape
+    shape.put("type", Json::text("object"))
+    props Json = Json::object()
+    required Json = Json::array()
+    for i in Range::new(0, node.keys.size):
+        key String
+        key = node.keys[i]
+        props.put(key, self.schemaOf(node.vals[i]))
+        required.add(Json::text(key))
+    shape.put("properties", props)
+    if required.list.size > 0:
+        shape.put("required", required)
+    return shape
+
+fn mediaJson(sample Json) Json:
+    media Json = Json::object()
+    media.put("schema", self.schemaOf(sample))
+    if sample.kind != JsonKind::NIL:
+        media.put("example", sample)
+    wrap Json = Json::object()
+    wrap.put("application/json", media)
+    return wrap
+
+fn opDoc(method String, path String) Json:
+    op Json = Json::object()
+    keys Array<String> = self.pathKeys(path)
+    if keys.size > 0:
+        params Json = Json::array()
+        for i in Range::new(0, keys.size):
+            item Json = Json::object()
+            item.put("name", Json::text(keys[i]))
+            item.put("in", Json::text("path"))
+            item.put("required", Json::flag(True))
+            schema Json = Json::object()
+            schema.put("type", Json::text("string"))
+            item.put("schema", schema)
+            params.add(item)
+        op.put("parameters", params)
+
+    at i32 = self.findNote(method, path)
+    if at < 0 and method == "HEAD":
+        at = self.findNote("GET", path)
+    if at >= 0:
+        note ApiNote
+        note = self.notes[at]
+        if note.input.size > 0:
+            body Json = Json::object()
+            body.put("required", Json::flag(True))
+            body.put("content", self.mediaJson(note.inputDoc))
+            op.put("requestBody", body)
+        ok Json = Json::object()
+        ok.put("description", Json::text("ok"))
+        if note.output.size > 0:
+            ok.put("content", self.mediaJson(note.outputDoc))
+        replies Json = Json::object()
+        replies.put("200", ok)
+        bad Json = Json::object()
+        bad.put("description", Json::text("validation error"))
+        replies.put("422", bad)
+        op.put("responses", replies)
+        return op
+
+    ok Json = Json::object()
+    ok.put("description", Json::text("ok"))
+    replies Json = Json::object()
+    replies.put("200", ok)
+    op.put("responses", replies)
+    return op
+
+fn openApi(req &Request) Json:
+    paths Json = Json::object()
+    for i in Range::new(0, self.routes.size):
+        route Route
+        route = self.routes[i]
+        key String = self.openPath(route.path)
+        item Json = Json::object()
+        if paths.has(key):
+            item = paths.field(key)
+        verb String = route.method.lower()
+        item.put(verb, self.opDoc(route.method, route.path))
+        paths.put(key, item)
+
+    info Json = Json::object()
+    info.put("title", Json::text("API"))
+    info.put("version", Json::text("0.0.1"))
+    host String = req.header("host")
+    if host.size == 0:
+        host = "127.0.0.1"
+    url String = $"{req.scheme()}://{host}"
+    server Json = Json::object()
+    server.put("url", Json::text(url))
+    servers Json = Json::array()
+    servers.add(server)
+
+    doc Json = Json::object()
+    doc.put("openapi", Json::text("3.0.3"))
+    doc.put("info", info)
+    doc.put("servers", servers)
+    doc.put("paths", paths)
+    return doc
+
+fn swaggerHtml() String:
+    html String = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+    html += "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+    html += "<title>API docs</title>"
+    html += "<link rel=\"stylesheet\" href=\"https://unpkg.com/swagger-ui-dist@5/swagger-ui.css\">"
+    html += "</head><body><div id=\"swagger\"></div>"
+    html += "<script src=\"https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js\"></script>"
+    html += "<script>window.ui=SwaggerUIBundle({url:'/openapi.json',dom_id:'#swagger'})</script>"
+    html += "</body></html>"
+    return html
+
+fn redocHtml() String:
+    html String = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+    html += "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+    html += "<title>API docs</title>"
+    html += "</head><body><redoc spec-url=\"/openapi.json\"></redoc>"
+    html += "<script src=\"https://cdn.redoc.ly/redoc/latest/bundles/redoc.standalone.js\"></script>"
+    html += "</body></html>"
+    return html

@@ -1,0 +1,40 @@
+tokenSeq i64 = 0
+tokenReady bool = False
+
+fn tokenPart() String:
+    if not tokenReady:
+        cstd::srand(time::now() as u32)
+        tokenReady = True
+    tokenSeq += 1
+    a i64 = time::now()
+    b i64 = id() as i64
+    c i64 = cstd::rand() as i64
+    return hexText(a + b * 17 + c * 31 + tokenSeq * 131)
+
+fn newToken() String:
+    return $"{tokenPart()}{tokenPart()}"
+
+fn mixHash(text String) String:
+    h i64 = 5381
+    for i in Range::new(0, text.size):
+        h = ((h << 5) + h) + (text.data[i] as i64)
+    if h < 0:
+        h = 0 - h
+    return hexText(h)
+
+fn hashPass(pass String, salt String) String:
+    mixed String = $"{salt}:{pass}:{salt}"
+    return $"{salt}${mixHash(mixed)}"
+
+saltSeq i64 = 0
+saltReady bool = False
+
+fn newSalt() String:
+    if not saltReady:
+        cstd::srand(time::now() as u32)
+        saltReady = True
+    saltSeq += 1
+    a i64 = time::now()
+    b i64 = id() as i64
+    c i64 = cstd::rand() as i64
+    return hexText(a + b * 17 + c * 31 + saltSeq * 131)

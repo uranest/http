@@ -39,15 +39,19 @@ fn fallback(h Handler) Http:
     self.hasMiss = True
     return self
 
-fn mount(other Http) Http:
-    for i in Range::new(0, other.routes.size):
-        r Route
-        r = other.routes[i]
-        self.routes.push(r)
-    for i in Range::new(0, other.notes.size):
-        item ApiNote
-        item = other.notes[i]
-        self.notes.push(item)
+fn mount(...args) Http:
+    for arg in args:
+        if arg.type != typeof(Http):
+            continue
+        other Http = arg as Http
+        for i in Range::new(0, other.routes.size):
+            r Route
+            r = other.routes[i]
+            self.routes.push(r)
+        for i in Range::new(0, other.notes.size):
+            item ApiNote
+            item = other.notes[i]
+            self.notes.push(item)
     return self
 
 fn routePath(path String) String:
@@ -70,23 +74,27 @@ fn splitPath(path String) Array<String>:
         parts.push(path.substr(start, i - start))
     return parts
 
-fn matchParams(pattern String, path String, params &Array<Header>) bool:
+fn matchParams(pattern String, path String, params &Map<String, String>) bool:
     want Array<String> = self.splitPath(pattern)
     got Array<String> = self.splitPath(path)
     if want.size != got.size:
         return False
-    found Array<Header>
+    found Map<String, String> = Map::new()
     for i in Range::new(0, want.size):
         part String = want[i]
         if part.size > 0 and part.data[0] == ':':
             name String = part.substr(1, part.size - 1)
-            found.push({name: name, value: got[i]})
+            found.put(name, got[i])
         else:
             if part != got[i]:
                 return False
     params.clear()
-    for i in Range::new(0, found.size):
-        params.push(found[i])
+    names Array<String> = found.order()
+    for i in Range::new(0, names.size):
+        match found.get(names[i]):
+            case some(value):
+                params.put(names[i], value)
+            case none():
     return True
 
 fn find(method String, path String) i32:

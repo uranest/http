@@ -1,0 +1,85 @@
+use "./work"
+
+fn armQueue() Status:
+    self.lock = Mutex::new()
+    if not self.lock.ready:
+        return Status::fail("http: out of memory\n")
+    self.wake = Cond::new()
+    if not self.wake.ready:
+        self.lock.close()
+        return Status::fail("http: out of memory\n")
+    self.live = True
+    self.jobsHead = 0
+    self.peerCap = 4096
+    self.peerCount = 0
+    self.peerMem = match Raw<Peer>::alloc(self.peerCap):
+                   case err():
+                       return Status::fail("http: out of memory\n")
+                   case ok(p):
+                       p
+    return Status::ok()
+
+fn startWorkers(n i32) Status:
+    started i32 = 0
+    while started < n:
+        worker Thread
+        handle i8[] = &self as i8[]
+        startedOne Promise<Thread> = Thread::start(httpWorker, handle)
+        match startedOne:
+            case fail(_):
+                break
+            case pending():
+                break
+            case ok(got):
+                worker = got
+        if not worker.live:
+            break
+        self.hands.push(worker)
+        started += 1
+    if started < 1:
+        return Status::fail("http: workers failed\n")
+    return Status::ok()
+
+fn workerCount() i32:
+    n i32 = os::cpuCount()
+    match env::get("HTTPWORKERS"):
+        case some(value):
+            got i32 = value.to<i32>()
+            if got > 0:
+                n = got
+        case none():
+    if n < 1:
+        n = 1
+    if n > 64:
+        n = 64
+    return n
+
+fn pushReady(at i32):
+    self.jobs.push(at)
+    self.wake.signal()
+
+fn takeReady() i32:
+    self.lock.lock()
+    while self.jobsHead >= self.jobs.size and self.live:
+        self.wake.wait(&self.lock)
+    if self.jobsHead >= self.jobs.size:
+        self.jobs.clear()
+        self.jobsHead = 0
+        self.lock.unlock()
+        return -1
+    at i32 = self.jobs[self.jobsHead]
+    self.jobsHead += 1
+    if self.jobsHead >= self.jobs.size:
+        self.jobs.clear()
+        self.jobsHead = 0
+    self.lock.unlock()
+    return at
+
+fn stopQueue():
+    if not self.live:
+        return
+    self.lock.lock()
+    self.live = False
+    self.wake.broadcast()
+    self.lock.unlock()
+    self.poke()

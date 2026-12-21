@@ -1,0 +1,69 @@
+fn allowPath(path String) String:
+    clean String = self.routePath(path)
+    names Array<String>
+    dummy Map<String, String> = Map::new()
+    for i in Range::new(0, self.routes.size):
+        route Route
+        route = self.routes[i]
+        hit bool = route.path == clean
+        if not hit:
+            hit = self.matchParams(route.path, clean, &dummy)
+        if not hit:
+            continue
+        seen bool = False
+        for j in Range::new(0, names.size):
+            if names[j] == route.method:
+                seen = True
+        if not seen:
+            names.push(route.method)
+    return self.joinCors(names)
+
+fn routeHit(req &Request) i32:
+    at i32 = self.bind(req.method, req.path, req)
+    if at >= 0:
+        return at
+    if req.method != "HEAD":
+        return -1
+    return self.bind("GET", req.path, req)
+
+fn handleReq(req &Request) Response:
+    if req.method == "OPTIONS" and self.allowOrigin.size > 0:
+        pre Response = Response::status(HttpStatus::noContent)
+        return self.applyCors(req, pre)
+
+    at i32 = self.routeHit(req)
+    if at < 0 and self.wantsDocs(req):
+        docs Response = self.docsReply(req)
+        return self.applyCors(req, docs)
+    if at < 0:
+        allow String = self.allowPath(req.path)
+        if allow.size > 0:
+            miss Response = Response::methodNotAllowed().text("method not allowed\n")
+            miss = miss.header("Allow", allow)
+            return self.applyCors(req, miss)
+        if self.hasMiss:
+            missH Handler = self.onMiss
+            hit Response = missH(req)
+            return self.applyCors(req, hit)
+        miss Response = Response::status(HttpStatus::notFound).html("not found\n")
+        return self.applyCors(req, miss)
+    h Handler = self.routes[at].h
+    res Response = h(req)
+    return self.applyCors(req, res)
+
+fn logHit(req &Request, res &Response):
+    if self.quiet:
+        return
+    line String = $"{req.method} {req.path}"
+    code i32 = res.status as i32
+    if code >= 500:
+        io::err(line.chars())
+        return
+    if code >= 400:
+        io::warn(line.chars())
+        return
+    io::info(line.chars())
+
+fn reply(req &Request, res &Response) Status:
+    self.logHit(req, res)
+    return req.respond(res)

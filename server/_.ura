@@ -1,3 +1,5 @@
+use "./peer"
+
 type Handler = fn(&Request) Response
 
 struct Route:
@@ -23,9 +25,32 @@ struct Http:
     allowHeaders Array<String>
     onMiss Handler
     hasMiss bool
+    lock Mutex
+    wake Cond
+    watch Watch
+    peerMem Peer[]
+    peerCap i32
+    peerCount i32
+    jobs Array<i32>
+    jobsHead i32
+    live bool
+    hands Array<Thread>
+    quiet bool
+    wakeRead i32
+    wakeWrite i32
+
+    fn readyFd():
+        self.wakeRead = -1
+        self.wakeWrite = -1
+
+    fn hush() Http:
+        self.quiet = True
+        return self
 
     use "./route"
     use "./docs"
+    use "./watch"
+    use "./pool"
     use "./listen"
 
     fn cors(origins Array<String>) Http:
@@ -93,6 +118,24 @@ operator = (left &Http, right &Http):
     left.allowHeaders = right.allowHeaders
     left.onMiss = right.onMiss
     left.hasMiss = right.hasMiss
+    left.lock = right.lock
+    left.wake = right.wake
+    left.watch = right.watch
+    left.peerMem = right.peerMem
+    left.peerCap = right.peerCap
+    left.peerCount = right.peerCount
+    right.peerMem = []
+    right.peerCap = 0
+    right.peerCount = 0
+    left.jobs = right.jobs
+    left.jobsHead = right.jobsHead
+    left.live = right.live
+    left.hands = right.hands
+    left.quiet = right.quiet
+    left.wakeRead = right.wakeRead
+    left.wakeWrite = right.wakeWrite
+    right.wakeRead = -1
+    right.wakeWrite = -1
 
 operator = (left &Route, right &Route):
     left.method = right.method
@@ -110,3 +153,9 @@ operator = (left &ApiNote, right &ApiNote):
 operator = (left &Server, right &Server):
     left.socket = right.socket
     left.address = right.address
+
+fn httpWorker(arg i8[]) i8[]:
+    app &Http = arg as &Http
+    app.workReady()
+    empty i8[] = []
+    return empty

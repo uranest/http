@@ -9,17 +9,30 @@ struct Response:
     status HttpStatus
     mime Mime
     data Body
-    headers Array<Header>
+    headers Map<String, String>
+    cookies Array<String>
+    keep bool
+    omit bool
 
     pub fn status(code HttpStatus) Response:
-        empty Array<Header>
-        return {status: code, mime: Mime::text, data: "", headers: empty}
+        heads Map<String, String> = Map::new()
+        jars Array<String>
+        return {status: code, mime: Mime::text, data: "", headers: heads, cookies: jars, keep: False, omit: False}
 
     pub fn ok() Response:
         return Response::status(HttpStatus::ok)
 
+    pub fn created() Response:
+        return Response::status(HttpStatus::created)
+
     pub fn badRequest() Response:
         return Response::status(HttpStatus::badRequest)
+
+    pub fn unauthorized() Response:
+        return Response::status(HttpStatus::unauthorized)
+
+    pub fn forbidden() Response:
+        return Response::status(HttpStatus::forbidden)
 
     pub fn notFound() Response:
         return Response::status(HttpStatus::notFound)
@@ -27,11 +40,45 @@ struct Response:
     pub fn internalError() Response:
         return Response::status(HttpStatus::internalError)
 
+    pub fn unprocessable() Response:
+        return Response::status(HttpStatus::unprocessable)
+
+    pub fn methodNotAllowed() Response:
+        return Response::status(HttpStatus::methodNotAllowed)
+
+    pub fn invalid(keys Array<String>) Response:
+        detail Json = Json::array()
+        for i in Range::new(0, keys.size):
+            key String
+            key = keys[i]
+            loc Json = Json::array()
+            loc.add(Json::text("body"))
+            loc.add(Json::text(key))
+            item Json = Json::object()
+            item.put("type", Json::text("missing"))
+            item.put("loc", loc)
+            item.put("msg", Json::text("Field required"))
+            detail.add(item)
+        doc Json = Json::object()
+        doc.put("detail", detail)
+        return Response::unprocessable().json(doc)
+
+    pub fn redirect(url String) Response:
+        res Response = Response::status(HttpStatus::found)
+        return res.header("Location", url)
+
+    fn header(name String) String:
+        return headerGet(&self.headers, name)
+
     fn header(name String, value String) Response:
-        self.headers.push({name: name, value: value})
+        headerPut(&self.headers, name, value)
         return self
 
+    fn hasHeader(name String) bool:
+        return headerHas(&self.headers, name)
+
     use "./body"
+    use "./cookie"
     use "./wire"
 
 operator = (left &Response, right &Response):
@@ -39,3 +86,6 @@ operator = (left &Response, right &Response):
     left.mime = right.mime
     left.data = right.data
     left.headers = right.headers
+    left.cookies = right.cookies
+    left.keep = right.keep
+    left.omit = right.omit

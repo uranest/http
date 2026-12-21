@@ -1,9 +1,16 @@
 struct Reply:
     status HttpStatus
     body String
+    headers Map<String, String>
 
     fn json() Promise<Json>:
         return Json::parse(self.body)
+
+    fn header(name String) String:
+        return headerGet(&self.headers, name)
+
+    fn hasHeader(name String) bool:
+        return headerHas(&self.headers, name)
 
     use "./parse"
 
@@ -65,6 +72,7 @@ struct Client:
 operator = (left &Reply, right &Reply):
     left.status = right.status
     left.body = right.body
+    left.headers = right.headers
 
 operator = (left &Client, right &Client):
     left.kind = right.kind

@@ -2,6 +2,10 @@ spec JsonReply:
     ok()
     fail(error String)
 
+fn deny() Response:
+    fail JsonReply = JsonReply::fail("sign in first")
+    return Response::unauthorized().reply(&fail)
+
 fn jsonReply(reply &JsonReply) Json:
     node Json = Json::object()
     match reply:

@@ -4,7 +4,8 @@
 //     app.get("/", req &Request) Response:
 //         return Response::status(HttpStatus::ok).html("<h1>hi</h1>")
 //     app.listen(8080)
-//     GET /docs lists every route with its input and output.
+//     GET /docs is Swagger UI. GET /openapi.json is OpenAPI 3.
+//     app.fallback(serveUi)
 //
 //     client Client = Client::unix("/var/run/docker.sock")
 //     match client.get("/_ping"):
@@ -17,7 +18,9 @@ use "@/json"
 use "./header"
 use "./response"
 use "./request"
+use "./session"
 use "./conn"
 use "./client"
 use "./server"
 use "./env"
+use "./ui"

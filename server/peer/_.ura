@@ -1,0 +1,37 @@
+struct Peer:
+    fd i32
+    raw String
+    kept i32
+    seen i64
+    busy bool
+    live bool
+
+    pub fn open(fd i32) Peer:
+        peer Peer
+        peer.fd = fd
+        peer.seen = time::now()
+        peer.live = True
+        return peer
+
+    fn close():
+        if self.fd >= 0:
+            cstd::close(self.fd)
+        self.fd = -1
+        self.raw.clear()
+        self.busy = False
+        self.live = False
+        self.kept = 0
+
+operator = (left &Peer, right &Peer):
+    left.fd = right.fd
+    left.raw = right.raw
+    left.kept = right.kept
+    left.seen = right.seen
+    left.busy = right.busy
+    left.live = right.live
+    right.fd = -1
+    right.live = False
+    right.busy = False
+
+operator clean(peer &Peer):
+    peer.close()

@@ -82,19 +82,40 @@ match unix.get("/_ping"):
 | Call | Result |
 |---|---|
 | `app.get/post/put/delete(path, h)` | register route and return `Http` for chaining; `:name` captures a path param |
-| `app.cors(origins)` / `mount` / `fallback` | chain on `Http`; assign the result back to keep every step |
-| `req.header(name)` / `req.param(name)` | request header or path param |
-| `res.header(name, value)` | extra response header |
+| `app.cors(origins)` / `mount(...)` / `fallback` | chain on `Http`; `mount` takes one or more routers; assign the result back to keep every step |
+| `req.header(name)` / `req.header(name, value)` | read or set a request header |
+| `req.hasHeader(name)` | true when that request header is present |
+| `req.param(name)` / `req.query(name)` | path param or query value |
+| `req.cookie(name)` | value from the Cookie header |
+| `req.bearer()` | token from `Authorization: Bearer` |
+| `req.session(name)` | bearer token, or that session cookie |
+| `res.header(name)` / `res.header(name, value)` | read or set a response header |
+| `res.hasHeader(name)` | true when that response header is present |
+| `res.cookie(name, value)` / `res.clearCookie(name)` | Set-Cookie; several cookies stay separate |
+| `Response::redirect(url)` | `302` with `Location` |
+| `reply.header(name)` | header from a client response |
+| `newToken()` | session token |
 | `import(path)` | load `KEY=value` lines from that file into the environment |
 | `app.docGet<T>(path)` / `docList<T>(path)` / `docPost<T>(path)` | name the output or input DTO for `/docs` |
-| `GET /docs` / `GET /docs.json` | route list with input and output shapes |
-| `app.listen(port)` | bind + accept loop |
+| `GET /docs` / `GET /redoc` | Swagger UI and ReDoc over `/openapi.json` |
+| `GET /openapi.json` | OpenAPI 3 from the registered routes and `docGet` / `docList` / `docPost` samples |
+| `GET /docs/routes` / `GET /docs.json` | route list with input and output shapes |
+| `app.hush()` | skip per-request access logs |
+| `app.listen(port)` | bind, poll idle keep-alive sockets, and serve each ready request on a worker pool; each peer uses a 16MB capped arena and `reset` after every reply |
 | `Client::tcp/unix/backend` | client on that backend |
 | `client.get/post/put/delete/call` | `Promise<Reply>` |
 | `reply.status` / `reply.body` | response |
 | `req.json()` / `reply.json()` | `Promise<Json>` |
+| `req.doc()` | JSON object body |
+| `req.need(keys)` | JSON object that has every listed field |
+| `req.scheme()` / `req.secure()` | `https` when `X-Forwarded-Proto` is `https` |
+| `Response::invalid(keys)` | `422` with a FastAPI-style `detail` list |
+| `res.cookie` / `res.secureCookie` | `HttpOnly` cookies; `secureCookie` also sets `Secure` |
+| `serveUi(req)` | static files from `frontend/out`, with SPA fallback |
+| `deny()` | `401` JSON `sign in first` |
+| `hashPass(pass, salt)` / `newSalt()` | password hash and salt |
 | `Response.json(String)` / `Response.json(Json)` | JSON reply body |
-| `Response::ok()` / `badRequest()` / `notFound()` / `internalError()` | status, then chain `.json(...)` or `.reply(...)` |
+| `Response::ok()` / `created()` / `badRequest()` / `unauthorized()` / `forbidden()` / `notFound()` / `internalError()` | status, then chain `.json(...)` or `.reply(...)` |
 | `JsonReply::ok()` / `JsonReply::fail(text)` | ok or fail JSON body |
 | `client.post/put/call` with `String` or `Json` | send that body |
 | `Conn::tcp/unix/backend` | one connection |

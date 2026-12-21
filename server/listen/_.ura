@@ -1,73 +1,66 @@
+use "./handle"
+use "../peer/read"
+use "../peer/serve"
+
 fn listen(port i32) Status:
-    self.server = match Server::new(port, 16):
+    self.server = match Server::new(port, 128):
                   case fail(e):   return Status::fail(e)
                   case pending(): return Status::fail("http: listen pending\n")
                   case ok(s):     s
+    match self.server.socket.nonblock():
+        case fail(e):
+            self.server.close()
+            return Status::fail(e)
+        case pending():
+            self.server.close()
+            return Status::fail("http: listen pending\n")
+        case ok():
+    self.readyFd()
+    match self.armQueue():
+        case fail(e):
+            self.server.close()
+            return Status::fail(e)
+        case pending():
+            self.server.close()
+            return Status::fail("http: queue pending\n")
+    match self.armWake():
+        case fail(e):
+            self.close()
+            return Status::fail(e)
+        case pending():
+            self.close()
+            return Status::fail("http: wake pending\n")
+        case ok():
     self.ready = True
 
-    io::out($"http listen :{port}\n")
-    while True:
-        match self.acceptOne():
-            case fail(e):
-                io::err(e.chars())
-            case pending():
+    workers i32 = self.workerCount()
+    match self.startWorkers(workers):
+        case fail(e):
+            self.close()
+            return Status::fail(e)
+        case pending():
+            self.close()
+            return Status::fail("http: workers pending\n")
+
+    io::info($"http://127.0.0.1:{port}")
+    self.watchLoop()
     return Status::ok()
 
-fn acceptOne() Status:
-    if not self.ready:
-        return Status::fail("http: not listening\n")
-
-    sock Socket = match self.server.accept():
-                  case fail(e):   return Status::fail(e)
-                  case pending(): return Status::fail("http: accept pending\n")
-                  case ok(s):     s
-
-    raw String = match sock.recv(8192):
-                 case fail(e):
-                     sock.close()
-                     return Status::fail(e)
-                 case pending():
-                     sock.close()
-                     return Status::fail("http: recv pending\n")
-                 case ok(r):
-                     r
-
-    req Request = match Request::parse(raw, sock):
-                  case fail(e):
-                      sock.close()
-                      return Status::fail(e)
-                  case pending():
-                      sock.close()
-                      return Status::fail("http: parse pending\n")
-                  case ok(parsed):
-                      parsed
-
-    io::out($"{req.method} {req.path}\n")
-    if req.method == "OPTIONS" and self.allowOrigin.size > 0:
-        pre Response = Response::status(HttpStatus::noContent)
-        pre = self.applyCors(&req, pre)
-        return req.respond(&pre)
-
-    at i32 = self.bind(req.method, req.path, &req)
-    if at < 0 and self.wantsDocs(&req):
-        docs Response = self.docsReply(&req)
-        docs = self.applyCors(&req, docs)
-        return req.respond(&docs)
-    if at < 0:
-        if self.hasMiss:
-            missH Handler = self.onMiss
-            hit Response = missH(&req)
-            hit = self.applyCors(&req, hit)
-            return req.respond(&hit)
-        miss Response = Response::status(HttpStatus::notFound).html("not found\n")
-        miss = self.applyCors(&req, miss)
-        return req.respond(&miss)
-    h Handler = self.routes[at].h
-    res Response = h(&req)
-    res = self.applyCors(&req, res)
-    return req.respond(&res)
-
 fn close():
+    self.stopQueue()
     if self.ready:
         self.server.close()
         self.ready = False
+    self.lock.close()
+    self.wake.close()
+    if self.peerMem != []:
+        Raw<Peer>::release(self.peerMem)
+        self.peerMem = []
+        self.peerCap = 0
+        self.peerCount = 0
+    if self.wakeRead >= 0:
+        cstd::close(self.wakeRead)
+        self.wakeRead = -1
+    if self.wakeWrite >= 0:
+        cstd::close(self.wakeWrite)
+        self.wakeWrite = -1

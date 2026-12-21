@@ -5,3 +5,92 @@ struct Header:
 operator = (left &Header, right &Header):
     left.name = right.name
     left.value = right.value
+
+fn headerKey(name String) String:
+    return name.trim().lower()
+
+fn headerGet(bag &Map<String, String>, name String) String:
+    empty String
+    match bag.get(headerKey(name)):
+        case some(value):
+            return value
+        case none():
+            return empty
+
+fn headerHas(bag &Map<String, String>, name String) bool:
+    return bag.contains(headerKey(name))
+
+fn headerPut(bag &Map<String, String>, name String, value String):
+    key String = headerKey(name)
+    if key.size == 0:
+        return
+    bag.put(key, value)
+
+fn headerAdd(bag &Map<String, String>, name String, value String):
+    key String = headerKey(name)
+    if key.size == 0:
+        return
+    match bag.get(key):
+        case some(prev):
+            if key == "cookie":
+                bag.put(key, $"{prev}; {value}")
+            else:
+                bag.put(key, $"{prev}, {value}")
+        case none():
+            bag.put(key, value)
+
+fn hexNibble(c char) i32:
+    if c >= '0' and c <= '9':
+        return (c as i32) - ('0' as i32)
+    if c >= 'a' and c <= 'f':
+        return (c as i32) - ('a' as i32) + 10
+    if c >= 'A' and c <= 'F':
+        return (c as i32) - ('A' as i32) + 10
+    return -1
+
+fn urlDecode(text String) String:
+    out String
+    i i32 = 0
+    while i < text.size:
+        c char = text.data[i]
+        if c == '+':
+            out.push(' ')
+        elif c == '%' and i + 2 < text.size:
+            hi i32 = hexNibble(text.data[i + 1])
+            lo i32 = hexNibble(text.data[i + 2])
+            if hi >= 0 and lo >= 0:
+                out.push(((hi << 4) + lo) as char)
+                i += 2
+            else:
+                out.push(c)
+        else:
+            out.push(c)
+        i += 1
+    return out
+
+fn readQuery(path String) Map<String, String>:
+    bag Map<String, String> = Map::new()
+    q i32 = path.find("?")
+    if q < 0:
+        return bag
+    raw String = path.substr(q + 1, path.size - q - 1)
+    hash i32 = raw.find("#")
+    if hash >= 0:
+        raw = raw.substr(0, hash)
+    i i32 = 0
+    while i <= raw.size:
+        start i32 = i
+        while i < raw.size and raw.data[i] != '&':
+            i += 1
+        part String = raw.substr(start, i - start)
+        if part.size > 0:
+            eq i32 = part.find("=")
+            if eq < 0:
+                bag.put(urlDecode(part), "")
+            else:
+                key String = urlDecode(part.substr(0, eq))
+                value String = urlDecode(part.substr(eq + 1, part.size - eq - 1))
+                if key.size > 0:
+                    bag.put(key, value)
+        i += 1
+    return bag

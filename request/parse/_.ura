@@ -3,38 +3,56 @@ pub fn parse(raw String, socket Socket) Promise<Request>:
     if end < 0:
         return Promise::fail("http: bad request line\n")
 
-    line String = raw.substr(0, end)
-    sp1 i32 = line.find(" ")
+    sp1 i32 = -1
+    i i32 = 0
+    while i < end:
+        if raw.data[i] == ' ':
+            sp1 = i
+            break
+        i += 1
     if sp1 < 0:
         return Promise::fail("http: missing method\n")
 
-    rest String = line.substr(sp1 + 1, line.size - sp1 - 1)
-    sp2 i32 = rest.find(" ")
+    sp2 i32 = -1
+    i = sp1 + 1
+    while i < end:
+        if raw.data[i] == ' ':
+            sp2 = i
+            break
+        i += 1
     if sp2 < 0:
         return Promise::fail("http: missing path\n")
 
-    method String = line.substr(0, sp1)
-    path String = rest.substr(0, sp2)
-    version String = rest.substr(sp2 + 1, rest.size - sp2 - 1)
+    method String = raw.substr(0, sp1)
+    path String = raw.substr(sp1 + 1, sp2 - sp1 - 1)
+    version String = raw.substr(sp2 + 1, end - sp2 - 1)
 
     body String
-    headers Array<Header>
-    params Array<Header>
+    headers Map<String, String> = Map::new()
+    params Map<String, String> = Map::new()
+    args Map<String, String> = Map::new()
+    if path.find("?") >= 0:
+        args = readQuery(path)
     sepMark String = "\r\n\r\n"
     sep i32 = raw.find($sepMark)
     if sep >= 0:
         body = raw.substr(sep + 4, raw.size - sep - 4)
-        i i32 = end + 2
+        i = end + 2
         while i < sep:
             lineEnd i32 = i
             while lineEnd < sep and raw.data[lineEnd] != '\r':
                 lineEnd += 1
-            headerLine String = raw.substr(i, lineEnd - i)
-            colon i32 = headerLine.find(":")
-            if colon > 0:
-                name String = headerLine.substr(0, colon).trim().lower()
-                value String = headerLine.substr(colon + 1, headerLine.size - colon - 1).trim()
-                headers.push({name: name, value: value})
+            colon i32 = -1
+            at i32 = i
+            while at < lineEnd:
+                if raw.data[at] == ':':
+                    colon = at
+                    break
+                at += 1
+            if colon > i:
+                name String = raw.substr(i, colon - i).trim()
+                value String = raw.substr(colon + 1, lineEnd - colon - 1).trim()
+                headerAdd(&headers, name, value)
             if lineEnd + 2 <= sep:
                 i = lineEnd + 2
             else:
@@ -47,5 +65,6 @@ pub fn parse(raw String, socket Socket) Promise<Request>:
         body: body,
         socket: socket,
         headers: headers,
-        params: params
+        params: params,
+        args: args
     })

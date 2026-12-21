@@ -1,0 +1,43 @@
+fn cookie(name String) String:
+    raw String = self.header("cookie")
+    empty String
+    if raw.size == 0 or name.size == 0:
+        return empty
+    i i32 = 0
+    while i < raw.size:
+        while i < raw.size and raw.data[i] == ' ':
+            i += 1
+        keyStart i32 = i
+        while i < raw.size and raw.data[i] != '=' and raw.data[i] != ';':
+            i += 1
+        key String = raw.substr(keyStart, i - keyStart).trim()
+        if i >= raw.size:
+            return empty
+        if raw.data[i] == ';':
+            i += 1
+            continue
+        i += 1
+        valStart i32 = i
+        while i < raw.size and raw.data[i] != ';':
+            i += 1
+        if key == name:
+            return raw.substr(valStart, i - valStart).trim()
+        if i < raw.size:
+            i += 1
+    return empty
+
+fn bearer() String:
+    empty String
+    auth String = self.header("authorization")
+    if auth.size < 7:
+        return empty
+    head String = auth.substr(0, 7).lower()
+    if head != "bearer ":
+        return empty
+    return auth.substr(7, auth.size - 7).trim()
+
+fn session(name String) String:
+    tok String = self.bearer()
+    if tok.size > 0:
+        return tok
+    return self.cookie(name)

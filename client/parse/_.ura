@@ -37,4 +37,24 @@ fn parse(raw String) Promise<Reply>:
     reply Reply
     reply.status = self.statusCode(head) as HttpStatus
     reply.body = payload
+    reply.headers = Map::new()
+    i i32 = 0
+    while i < head.size and head.data[i] != '\n':
+        i += 1
+    if i < head.size:
+        i += 1
+    while i < head.size:
+        start i32 = i
+        while i < head.size and head.data[i] != '\r':
+            i += 1
+        line String = head.substr(start, i - start)
+        colon i32 = line.find(":")
+        if colon > 0:
+            name String = line.substr(0, colon).trim()
+            value String = line.substr(colon + 1, line.size - colon - 1).trim()
+            headerAdd(&reply.headers, name, value)
+        if i + 2 <= head.size:
+            i += 2
+        else:
+            i = head.size
     return Promise::ok(reply)

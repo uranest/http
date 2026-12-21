@@ -87,27 +87,45 @@ fn slug(method String, path String) String:
 
 fn docsCss() String:
     css String
-    css += "body{margin:0;font:16px/1.55 Outfit,ui-sans-serif,system-ui,sans-serif;background:#100d0b;color:#f6efe4}"
-    css += "a{color:#d4b483}code,pre{font:500 .9rem/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}"
-    css += ".top{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;gap:1rem;align-items:center;padding:1rem 4vw;border-bottom:1px solid rgba(246,239,228,.12);background:rgba(16,13,11,.92);backdrop-filter:blur(16px)}"
-    css += ".brand{font:600 1.2rem/1 Fraunces,Georgia,serif;color:#f6efe4;text-decoration:none}"
-    css += ".top nav{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}"
-    css += ".chip{border:1px solid rgba(246,239,228,.12);border-radius:999px;padding:.35rem .75rem;text-decoration:none;color:#f6efe4}"
-    css += ".layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:1.4rem;max-width:1180px;margin:0 auto;padding:1.4rem 4vw 4rem}"
-    css += "aside{position:sticky;top:4.6rem;align-self:start;display:grid;gap:.35rem}"
-    css += "aside a{display:flex;gap:.45rem;align-items:center;text-decoration:none;color:#b7aa9a;padding:.35rem .2rem}"
-    css += "aside a:hover{color:#f6efe4}"
-    css += "h1{font:600 clamp(2rem,4vw,3rem)/1.05 Fraunces,Georgia,serif;margin:0 0 .4rem}"
-    css += ".lead{color:#b7aa9a;margin:0 0 1.2rem}"
-    css += "article{border:1px solid rgba(246,239,228,.12);border-radius:22px;padding:1.05rem 1.15rem 1.15rem;margin:0 0 .9rem;background:rgba(255,255,255,.025)}"
-    css += "header{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}"
-    css += ".m{display:inline-flex;min-width:3.4rem;justify-content:center;border-radius:999px;padding:.22rem .55rem;letter-spacing:.08em;font-size:.72rem;background:rgba(212,180,131,.14);color:#d4b483}"
-    css += ".m.post,.m.POST{background:rgba(197,106,69,.18);color:#f0b2a4}"
-    css += ".path{color:#f6efe4;text-decoration:none;font-size:1rem}"
-    css += ".grid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-top:1rem}"
-    css += "h2{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:#b7aa9a;margin:0 0 .4rem}"
-    css += "pre{margin:0;padding:.85rem;border-radius:14px;background:#0c0a09;overflow:auto;color:#efe6d8;white-space:pre}"
-    css += "@media(max-width:860px){.layout{grid-template-columns:1fr}aside{position:static}.grid{grid-template-columns:1fr}}"
+    css += ":root{--docs-bg:var(--bg,#12141a);--docs-fg:var(--fg,#eef3fb);"
+    css += "--docs-dim:var(--dim,#9aabc4);--docs-line:var(--line,rgba(238,243,251,.12));"
+    css += "--docs-accent:var(--gold,#f0c36a);--docs-warn:var(--warn,#f0b2a4)}"
+    css += "body.docs-page{margin:0;font:16px/1.55 Outfit,ui-sans-serif,system-ui,sans-serif;"
+    css += "background:var(--docs-bg);color:var(--docs-fg)}"
+    css += "body.docs-page a{color:var(--docs-accent)}"
+    css += "body.docs-page code,body.docs-page pre{font:500 .9rem/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}"
+    css += ".docs-top{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;"
+    css += "gap:1rem;align-items:center;padding:1rem 4vw;border-bottom:1px solid var(--docs-line);"
+    css += "background:color-mix(in srgb,var(--docs-bg) 92%,transparent);backdrop-filter:blur(16px)}"
+    css += ".docs-brand{font:600 1.2rem/1 Fraunces,Georgia,serif;color:var(--docs-fg);text-decoration:none}"
+    css += ".docs-top nav{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}"
+    css += ".docs-chip{border:1px solid var(--docs-line);border-radius:999px;padding:.35rem .75rem;"
+    css += "text-decoration:none;color:var(--docs-fg)}"
+    css += ".docs-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:1.4rem;"
+    css += "max-width:1180px;margin:0 auto;padding:1.4rem 4vw 4rem}"
+    css += ".docs-layout aside{position:sticky;top:4.6rem;align-self:start;display:grid;gap:.35rem}"
+    css += ".docs-layout aside a{display:flex;gap:.45rem;align-items:center;text-decoration:none;"
+    css += "color:var(--docs-dim);padding:.35rem .2rem}"
+    css += ".docs-layout aside a:hover{color:var(--docs-fg)}"
+    css += ".docs-page h1{font:600 clamp(2rem,4vw,3rem)/1.05 Fraunces,Georgia,serif;margin:0 0 .4rem}"
+    css += ".docs-lead{color:var(--docs-dim);margin:0 0 1.2rem}"
+    css += ".docs-page article{border:1px solid var(--docs-line);border-radius:22px;"
+    css += "padding:1.05rem 1.15rem 1.15rem;margin:0 0 .9rem;background:rgba(255,255,255,.025)}"
+    css += ".docs-page article header{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}"
+    css += ".docs-m{display:inline-flex;min-width:3.4rem;justify-content:center;border-radius:999px;"
+    css += "padding:.22rem .55rem;letter-spacing:.08em;font-size:.72rem;"
+    css += "background:color-mix(in srgb,var(--docs-accent) 16%,transparent);color:var(--docs-accent)}"
+    css += ".docs-m.post,.docs-m.POST,.docs-m.delete,.docs-m.DELETE{"
+    css += "background:color-mix(in srgb,var(--docs-warn) 18%,transparent);color:var(--docs-warn)}"
+    css += ".docs-path{color:var(--docs-fg);text-decoration:none;font-size:1rem}"
+    css += ".docs-grid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-top:1rem}"
+    css += ".docs-page h2{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;"
+    css += "color:var(--docs-dim);margin:0 0 .4rem}"
+    css += ".docs-page pre{margin:0;padding:.85rem;border-radius:14px;"
+    css += "background:color-mix(in srgb,var(--docs-bg) 82%,#000);overflow:auto;"
+    css += "color:var(--docs-fg);white-space:pre}"
+    css += "@media(max-width:860px){.docs-layout{grid-template-columns:1fr}"
+    css += ".docs-layout aside{position:static}.docs-grid{grid-template-columns:1fr}}"
     return css
 
 fn docsHtml() String:
@@ -117,42 +135,45 @@ fn docsHtml() String:
     html += "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">"
     html += "<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>"
     html += "<link href=\"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Outfit:wght@400;500;600&display=swap\" rel=\"stylesheet\">"
+    html += "<link rel=\"stylesheet\" href=\"/layout.css\">"
     html += "<style>"
     html += self.docsCss()
-    html += "</style></head><body>"
-    html += "<div class=\"top\"><a class=\"brand\" href=\"/docs\">API docs</a><nav>"
-    html += $"<span class=\"chip\">{self.routes.size} routes</span>"
-    html += "<a class=\"chip\" href=\"/docs.json\">docs.json</a>"
-    html += "</nav></div><div class=\"layout\"><aside>"
+    html += "</style></head><body class=\"docs-page\">"
+    html += "<div class=\"docs-top\"><a class=\"docs-brand\" href=\"/docs\">API docs</a><nav>"
+    html += $"<span class=\"docs-chip\">{self.routes.size} routes</span>"
+    html += "<a class=\"docs-chip\" href=\"/docs\">swagger</a>"
+    html += "<a class=\"docs-chip\" href=\"/docs.json\">docs.json</a>"
+    html += "<a class=\"docs-chip\" href=\"/openapi.json\">openapi.json</a>"
+    html += "</nav></div><div class=\"docs-layout\"><aside>"
 
     for i in Range::new(0, self.routes.size):
         route Route
         route = self.routes[i]
         id String = self.slug(route.method, route.path)
-        html += $"<a href=\"#{self.escape(id)}\"><code class=\"m {self.escape(route.method)}\">{self.escape(route.method)}</code>"
+        html += $"<a href=\"#{self.escape(id)}\"><code class=\"docs-m {self.escape(route.method)}\">{self.escape(route.method)}</code>"
         html += $"<span>{self.escape(route.path)}</span></a>"
 
     html += "</aside><main>"
     html += "<h1>Routes</h1>"
-    html += "<p class=\"lead\">Each route lists its input and output.</p>"
+    html += "<p class=\"docs-lead\">Each route lists its input and output.</p>"
 
     for i in Range::new(0, self.routes.size):
         route Route
         route = self.routes[i]
         id String = self.slug(route.method, route.path)
         html += $"<article id=\"{self.escape(id)}\"><header>"
-        html += $"<code class=\"m {self.escape(route.method)}\">{self.escape(route.method)}</code>"
+        html += $"<code class=\"docs-m {self.escape(route.method)}\">{self.escape(route.method)}</code>"
         if route.method == "GET" and route.path.find(":") < 0:
-            html += $"<a class=\"path\" href=\"{self.escape(route.path)}\"><code>{self.escape(route.path)}</code></a>"
+            html += $"<a class=\"docs-path\" href=\"{self.escape(route.path)}\"><code>{self.escape(route.path)}</code></a>"
         else:
-            html += $"<code class=\"path\">{self.escape(route.path)}</code>"
+            html += $"<code class=\"docs-path\">{self.escape(route.path)}</code>"
         html += "</header>"
 
         at i32 = self.findNote(route.method, route.path)
         if at >= 0:
             itemNote ApiNote
             itemNote = self.notes[at]
-            html += "<div class=\"grid\">"
+            html += "<div class=\"docs-grid\">"
             html += "<section><h2>Input"
             if itemNote.input.size > 0:
                 html += " "
@@ -198,10 +219,20 @@ fn docsReply(req &Request) Response:
     path String = self.routePath(req.path)
     if path == "/docs.json":
         return Response::ok().json(self.docsJson())
-    return Response::ok().html(self.docsHtml())
+    if path == "/openapi.json":
+        return Response::ok().json(self.openApi(req))
+    if path == "/redoc":
+        return Response::ok().html(self.redocHtml())
+    if path == "/docs/routes":
+        return Response::ok().html(self.docsHtml())
+    return Response::ok().html(self.swaggerHtml())
 
 fn wantsDocs(req &Request) bool:
-    if req.method != "GET":
+    if req.method != "GET" and req.method != "HEAD":
         return False
     path String = self.routePath(req.path)
-    return path == "/docs" or path == "/docs.json"
+    if path == "/docs" or path == "/docs.json":
+        return True
+    if path == "/openapi.json" or path == "/redoc":
+        return True
+    return path == "/docs/routes"

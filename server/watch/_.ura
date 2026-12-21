@@ -1,0 +1,124 @@
+use "./loop"
+
+fn poke():
+    if self.wakeWrite < 0:
+        return
+    byte i8[] = match Raw<i8>::alloc(1):
+                case err():
+                    return
+                case ok(p):
+                    p
+    byte[0] = 1 as i8
+    wrote i64 = cstd::write(self.wakeWrite, byte as char[], 1 as u64)
+    Raw<i8>::release(byte)
+    if wrote < 0:
+        return
+
+fn drainWake():
+    if self.wakeRead < 0:
+        return
+    buf i8[] = match Raw<i8>::alloc(32):
+               case err():
+                   return
+               case ok(p):
+                   p
+    while True:
+        got i64 = cstd::read(self.wakeRead, buf as char[], 32 as u64)
+        if got <= 0:
+            break
+        if got < 32:
+            break
+    Raw<i8>::release(buf)
+
+fn armWake() Status:
+    pair i32[] = [0, 0]
+    if cstd::pipe(pair) != 0:
+        return Status::fail(errnoText("pipe"))
+    self.wakeRead = pair[0]
+    self.wakeWrite = pair[1]
+    readSock Socket
+    readSock.fd = self.wakeRead
+    writeSock Socket
+    writeSock.fd = self.wakeWrite
+    match readSock.nonblock():
+        case fail(e):
+            return Status::fail(e)
+        case pending():
+            return Status::fail("http: wake pending\n")
+        case ok():
+    match writeSock.nonblock():
+        case fail(e):
+            return Status::fail(e)
+        case pending():
+            return Status::fail("http: wake pending\n")
+        case ok():
+            return Status::ok()
+    return Status::ok()
+
+fn openPeer(fd i32):
+    sock Socket
+    sock.fd = fd
+    match sock.nonblock():
+        case fail(_):
+            sock.close()
+            return
+        case pending():
+            sock.close()
+            return
+        case ok():
+    slot i32 = -1
+    for i in Range::new(0, self.peerCount):
+        if not self.peerMem[i].live and slot < 0:
+            slot = i
+    if slot < 0:
+        if self.peerCount >= self.peerCap:
+            cstd::close(fd)
+            return
+        slot = self.peerCount
+        self.peerCount += 1
+    else:
+        self.peerMem[slot].close()
+    self.peerMem[slot] = Peer::open(fd)
+    self.watch.add(fd)
+
+fn reapIdle():
+    now i64 = time::now()
+    for i in Range::new(0, self.peerCount):
+        if not self.peerMem[i].live or self.peerMem[i].busy:
+            continue
+        if now - self.peerMem[i].seen < 30:
+            continue
+        if self.peerMem[i].fd >= 0:
+            self.watch.drop(self.peerMem[i].fd)
+        self.peerMem[i].close()
+
+fn takeAccept():
+    while True:
+        accepted Promise<Socket> = self.server.accept()
+        sock Socket
+        match accepted:
+            case fail(_):
+                return
+            case pending():
+                return
+            case ok(got):
+                sock = got
+        self.openPeer(sock.fd)
+        sock.fd = -1
+
+fn markReady(fd i32):
+    if fd == self.server.socket.fd:
+        self.takeAccept()
+        return
+    if fd == self.wakeRead:
+        self.drainWake()
+        return
+    for i in Range::new(0, self.peerCount):
+        if self.peerMem[i].fd != fd:
+            continue
+        if self.peerMem[i].busy or not self.peerMem[i].live:
+            return
+        self.peerMem[i].busy = True
+        self.watch.drop(fd)
+        self.pushReady(i)
+        return
