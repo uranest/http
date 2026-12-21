@@ -4,12 +4,10 @@ pub fn unix(path String) Promise<Conn>:
         return Promise::fail("http: unix socket failed\n")
     addr Array<i8>
     addr.resize(110)
-    i i32 = 0
-    while i < 110:
+    for i in Range::new(0, 110):
         addr.data[i] = 0 as i8
-        i += 1
     addr.data[0] = 1 as i8
-    i = 0
+    i i32 = 0
     while i < path.size and i < 107:
         addr.data[2 + i] = path.data[i] as i8
         i += 1

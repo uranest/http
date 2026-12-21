@@ -22,10 +22,8 @@ fn call(method String, path String, body String) Promise<Reply>:
     blank String = "\r\n"
     req.join(blank.chars())
     if body.size > 0:
-        i i32 = 0
-        while i < body.size:
+        for i in Range::new(0, body.size):
             req.push(body.data[i])
-            i += 1
 
     match conn.sendAll(req):
         case fail(e):
@@ -34,7 +32,7 @@ fn call(method String, path String, body String) Promise<Reply>:
         case pending():
             conn.close()
             return Promise::fail("http: send pending\n")
-        case ok(sent):
+        case ok():
 
     raw String = match conn.recvAll():
                  case fail(e):

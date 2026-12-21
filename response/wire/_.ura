@@ -29,13 +29,11 @@ fn bytes() String:
     lenLine String = $"Content-Length: {self.data.size}\r\n"
     out.join($typeLine)
     out.join($lenLine)
-    i i32 = 0
-    while i < self.headers.size:
+    for i in Range::new(0, self.headers.size):
         name String = self.headers[i].name
         value String = self.headers[i].value
         line String = $"{name}: {value}\r\n"
         out.join($line)
-        i += 1
     out.join("Connection: close\r\n\r\n")
     if self.data.size > 0:
         out.join($self.data)

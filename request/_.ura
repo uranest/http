@@ -12,20 +12,16 @@ struct Request:
 
     fn header(name String) String:
         key String = name.lower()
-        i i32 = 0
-        while i < self.headers.size:
+        for i in Range::new(0, self.headers.size):
             if self.headers[i].name == key:
                 return self.headers[i].value
-            i += 1
         empty String
         return empty
 
     fn param(name String) String:
-        i i32 = 0
-        while i < self.params.size:
+        for i in Range::new(0, self.params.size):
             if self.params[i].name == name:
                 return self.params[i].value
-            i += 1
         empty String
         return empty
 

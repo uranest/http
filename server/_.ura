@@ -32,29 +32,23 @@ struct Http:
 
     fn joinCors(items Array<String>) String:
         out String
-        i i32 = 0
-        while i < items.size:
+        for i in Range::new(0, items.size):
             if i > 0:
                 out.join(", ")
             item String
             item = items[i]
             out = out + item
-            i += 1
         return out
 
     fn corsOrigin(req &Request) String:
         star String = "*"
-        i i32 = 0
-        while i < self.allowOrigin.size:
+        for i in Range::new(0, self.allowOrigin.size):
             if self.allowOrigin[i] == star:
                 return star
-            i += 1
         origin String = req.header("origin")
-        i = 0
-        while i < self.allowOrigin.size:
+        for i in Range::new(0, self.allowOrigin.size):
             if self.allowOrigin[i] == origin:
                 return origin
-            i += 1
         if self.allowOrigin.size > 0:
             first String
             first = self.allowOrigin[0]

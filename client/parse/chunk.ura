@@ -1,7 +1,6 @@
 fn parseHex(text String) i32:
     n i32 = 0
-    i i32 = 0
-    while i < text.size:
+    for i in Range::new(0, text.size):
         c char = text.data[i]
         v i32 = 0
         if c >= '0' and c <= '9':
@@ -13,7 +12,6 @@ fn parseHex(text String) i32:
         else:
             break
         n = n * 16 + v
-        i += 1
     return n
 
 fn sliceBytes(src String, start i32, count i32) String:
@@ -26,10 +24,8 @@ fn sliceBytes(src String, start i32, count i32) String:
 
 fn appendBytes(dst String, src String) String:
     out String = dst
-    i i32 = 0
-    while i < src.size:
+    for i in Range::new(0, src.size):
         out.push(src.data[i])
-        i += 1
     return out
 
 fn decodeChunked(body String) String:

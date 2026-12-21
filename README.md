@@ -10,7 +10,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-0.0.1-2F74E8" alt="version 0.0.1">
-  <img src="https://img.shields.io/badge/deps-posix%20json-555" alt="deps posix json">
+  <img src="https://img.shields.io/badge/deps-core%20json-555" alt="deps core json">
 </p>
 
 ---
@@ -99,3 +99,8 @@ match unix.get("/_ping"):
 ```
 ura install http
 ```
+
+## Examples
+
+This is a reusable library. It stays in [uranest](https://github.com/uranest).
+Apps and demos that use it live on [mohammedhrima](https://github.com/mohammedhrima).

@@ -11,7 +11,6 @@
 
 use "@/core"
 use "@/cstd"
-use "@/posix"
 use "@/json"
 
 use "./header"

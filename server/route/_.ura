@@ -26,12 +26,10 @@ fn connect(path String, h Handler):
     self.routes.push({method: "CONNECT", path: path, h: h})
 
 fn mount(other Http):
-    i i32 = 0
-    while i < other.routes.size:
+    for i in Range::new(0, other.routes.size):
         r Route
         r = other.routes[i]
         self.routes.push(r)
-        i += 1
 
 fn routePath(path String) String:
     q i32 = path.find("?")
@@ -59,8 +57,7 @@ fn matchParams(pattern String, path String, params &Array<Header>) bool:
     if want.size != got.size:
         return False
     found Array<Header>
-    i i32 = 0
-    while i < want.size:
+    for i in Range::new(0, want.size):
         part String = want[i]
         if part.size > 0 and part.data[0] == ':':
             name String = part.substr(1, part.size - 1)
@@ -68,22 +65,17 @@ fn matchParams(pattern String, path String, params &Array<Header>) bool:
         else:
             if part != got[i]:
                 return False
-        i += 1
     params.clear()
-    i = 0
-    while i < found.size:
+    for i in Range::new(0, found.size):
         params.push(found[i])
-        i += 1
     return True
 
 fn find(method String, path String) i32:
     clean String = self.routePath(path)
-    i i32 = 0
-    while i < self.routes.size:
+    for i in Range::new(0, self.routes.size):
         r Route = self.routes[i]
         if r.method == method and r.path == clean:
             return i
-        i += 1
     return -1
 
 fn bind(method String, path String, req &Request) i32:
@@ -91,11 +83,9 @@ fn bind(method String, path String, req &Request) i32:
     if at >= 0:
         return at
     clean String = self.routePath(path)
-    i i32 = 0
-    while i < self.routes.size:
+    for i in Range::new(0, self.routes.size):
         r Route = self.routes[i]
         if r.method == method:
             if self.matchParams(r.path, clean, &req.params):
                 return i
-        i += 1
     return -1

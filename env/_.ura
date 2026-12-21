@@ -12,9 +12,9 @@ fn unquote(value String) String:
 fn applyLine(line String) Status:
     text String = line.trim()
     if text.size == 0:
-        return Status::ok(0)
+        return Status::ok()
     if text.startsWith("#"):
-        return Status::ok(0)
+        return Status::ok()
     if text.startsWith("export "):
         text = text.substr(7, text.size - 7).trim()
     eq i32 = text.find("=")
@@ -26,14 +26,13 @@ fn applyLine(line String) Status:
     value String = text.substr(eq + 1, text.size - eq - 1).trim()
     value = unquote(value)
     if env::has(key):
-        return Status::ok(0)
+        return Status::ok()
     env::set(key, value)
-    return Status::ok(0)
+    return Status::ok()
 
 fn loadEnv(raw String) Status:
     line String
-    i i32 = 0
-    while i <= raw.size:
+    for i in Range::new(0, raw.size + 1):
         atEnd bool = i == raw.size
         isNl bool = False
         if not atEnd:
@@ -47,8 +46,7 @@ fn loadEnv(raw String) Status:
             line = ""
         else:
             line.push(raw.data[i])
-        i += 1
-    return Status::ok(0)
+    return Status::ok()
 
 fn import(path String) Status:
     file File = match File::open(path):
