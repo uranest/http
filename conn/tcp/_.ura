@@ -18,6 +18,7 @@ pub fn tcp(host String, port i32) Promise<Conn>:
             return Promise::fail("http: connect pending\n")
         case ok():
 
+    sock.quietPipe()
     conn Conn
     conn.fd = sock.fd
     sock.fd = -1

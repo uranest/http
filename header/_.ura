@@ -6,6 +6,13 @@ operator = (left &Header, right &Header):
     left.name = right.name
     left.value = right.value
 
+// the byte at i, or 0 past either end; `and` reads both sides, so a loop
+// like `while i < text.size and byteAt(&text, i) != '&'` stays in bounds
+fn byteAt(text &String, i i32) char:
+    if i < 0 or i >= text.size:
+        return 0 as char
+    return text.data[i]
+
 fn headerKey(name String) String:
     return name.trim().lower()
 
@@ -80,7 +87,7 @@ fn readQuery(path String) Map<String, String>:
     i i32 = 0
     while i <= raw.size:
         start i32 = i
-        while i < raw.size and raw.data[i] != '&':
+        while i < raw.size and byteAt(&raw, i) != '&':
             i += 1
         part String = raw.substr(start, i - start)
         if part.size > 0:
@@ -94,3 +101,49 @@ fn readQuery(path String) Map<String, String>:
                     bag.put(key, value)
         i += 1
     return bag
+
+fn tokenLetter(c char) bool:
+    if c >= 'a' and c <= 'z':
+        return True
+    if c >= 'A' and c <= 'Z':
+        return True
+    if c >= '0' and c <= '9':
+        return True
+    marks String = "!#$%&'*+-.^_`|~"
+    for i in Range::new(0, marks.size):
+        if marks.data[i] == c:
+            return True
+    return False
+
+// RFC 9110 token: letters, digits and !#$%&'*+-.^_`|~
+fn headerToken(name String) bool:
+    if name.size == 0:
+        return False
+    for i in Range::new(0, name.size):
+        if not tokenLetter(name.data[i]):
+            return False
+    return True
+
+// a header value on one line: CR and LF become spaces, NUL goes
+fn headerSafe(value String) String:
+    out String
+    for i in Range::new(0, value.size):
+        c char = value.data[i]
+        if c == '\r' or c == '\n':
+            out.push(' ')
+        elif c != (0 as char):
+            out.push(c)
+    return out
+
+// RFC 6265 cookie-octet: printable ASCII but space " , ; and backslash
+fn cookieSafe(value String) String:
+    out String
+    for i in Range::new(0, value.size):
+        c char = value.data[i]
+        code i32 = (c as u8) as i32
+        if code <= 32 or code >= 127:
+            continue
+        if c == '"' or c == ',' or c == ';' or c == '\\':
+            continue
+        out.push(c)
+    return out

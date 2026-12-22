@@ -5,10 +5,10 @@ fn cookie(name String) String:
         return empty
     i i32 = 0
     while i < raw.size:
-        while i < raw.size and raw.data[i] == ' ':
+        while i < raw.size and byteAt(&raw, i) == ' ':
             i += 1
         keyStart i32 = i
-        while i < raw.size and raw.data[i] != '=' and raw.data[i] != ';':
+        while i < raw.size and byteAt(&raw, i) != '=' and byteAt(&raw, i) != ';':
             i += 1
         key String = raw.substr(keyStart, i - keyStart).trim()
         if i >= raw.size:
@@ -18,7 +18,7 @@ fn cookie(name String) String:
             continue
         i += 1
         valStart i32 = i
-        while i < raw.size and raw.data[i] != ';':
+        while i < raw.size and byteAt(&raw, i) != ';':
             i += 1
         if key == name:
             return raw.substr(valStart, i - valStart).trim()

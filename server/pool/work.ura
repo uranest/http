@@ -1,13 +1,8 @@
+// back to the watch loop: it waits for the next read or write
 fn restPeer(at i32):
     self.lock.lock()
     if at >= 0 and at < self.peerCount and self.peerMem[at].live:
         self.peerMem[at].busy = False
-        if self.requestReady(self.peerMem[at].raw):
-            self.peerMem[at].busy = True
-            self.pushReady(at)
-        else:
-            if self.peerMem[at].fd >= 0:
-                self.watch.add(self.peerMem[at].fd)
     self.lock.unlock()
     self.poke()
 
@@ -20,28 +15,17 @@ fn dropPeer(at i32):
     self.lock.unlock()
     self.poke()
 
+// each worker answers inside its own arena; it is reset after every reply
+// and freed after a reply that made it large
 fn workReady():
     arena Heap = Heap::arena(65536)
-    arena.cap(16777216)
     arena.bare = True
     while self.live:
         at i32 = self.takeReady()
         if at < 0:
             return
-        arena.reset()
-        done Status = Status::ok()
-        @heap arena:
-        done = self.servePeer(at)
-        @end
-        match done:
-            case fail(e):
-                if self.peerMem[at].kept == 0:
-                    io::err(e.chars())
-                self.dropPeer(at)
-            case pending():
-                self.dropPeer(at)
-            case ok():
-                if self.peerMem[at].kept < 0 or not self.peerMem[at].live:
-                    self.dropPeer(at)
-                else:
-                    self.restPeer(at)
+        wait PeerWait = self.turnPeer(&self.peerMem[at], &arena)
+        if wait == PeerWait::close:
+            self.dropPeer(at)
+        else:
+            self.restPeer(at)

@@ -1,32 +1,18 @@
-fn sliceBytes(src String, start i32, count i32) String:
-    out String
-    i i32 = 0
-    while i < count and start + i < src.size:
-        out.push(src.data[start + i])
-        i += 1
-    return out
-
-fn appendBytes(dst String, src String) String:
-    out String = dst
-    for i in Range::new(0, src.size):
-        out.push(src.data[i])
-    return out
-
 fn decodeChunked(body String) String:
     out String
     i i32 = 0
     while i < body.size:
         line String
-        while i < body.size and body.data[i] != '\r':
+        while i < body.size and byteAt(&body, i) != '\r':
             line.push(body.data[i])
             i += 1
-        if i + 1 < body.size and body.data[i] == '\r':
+        if i + 1 < body.size and byteAt(&body, i) == '\r':
             i += 2
         size i32 = line.hex() as i32
         if size <= 0:
             break
-        out = self.appendBytes(out, self.sliceBytes(body, i, size))
+        out.appendAt(&body, i, size)
         i += size
-        if i + 1 < body.size and body.data[i] == '\r':
+        if i + 1 < body.size and byteAt(&body, i) == '\r':
             i += 2
     return out

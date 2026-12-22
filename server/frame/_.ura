@@ -1,0 +1,86 @@
+// How long the request at the front of a peer's bytes is.
+//
+//     peer.frame.read(&peer.raw, bodyCap)
+//     peer.frame.end > 0    a whole request is there
+//     peer.frame.code > 0   it cannot be read: answer code and close
+//
+// Strict on purpose, so a proxy in front cannot read a different request:
+// one Content-Length of digits, or Transfer-Encoding: chunked, never both;
+// header names are tokens with no space before the colon.
+
+struct Frame:
+    head i32       // request line and headers, blank line included; 0 while unknown
+    size i32       // Content-Length
+    chunked bool
+    scan i32       // next chunk-size line
+    body String    // chunked body so far
+    end i32        // bytes of the whole request; 0 while it is incomplete
+    code i32       // 400, 413, 431 or 501 when it cannot be read
+    why String
+
+    fn reset():
+        self.head = 0
+        self.size = 0
+        self.chunked = False
+        self.scan = 0
+        self.body.clear()
+        self.end = 0
+        self.code = 0
+        self.why.clear()
+
+    fn refuse(code i32, why i8[]):
+        self.code = code
+        self.why = why
+
+    fn read(raw &String, cap i32):
+        if self.code != 0 or self.end > 0:
+            return
+        if self.head == 0:
+            self.readHead(raw, cap)
+            if self.head == 0 or self.code != 0:
+                return
+        if self.chunked:
+            self.readChunks(raw, cap)
+            return
+        if raw.size - self.head >= self.size:
+            self.end = self.head + self.size
+
+    use "./head"
+    use "./chunk"
+
+operator = (left &Frame, right &Frame):
+    left.head = right.head
+    left.size = right.size
+    left.chunked = right.chunked
+    left.scan = right.scan
+    left.body = right.body
+    left.end = right.end
+    left.code = right.code
+    left.why = right.why
+
+// "\r\n" at or after from, -1 when there is none yet
+fn crlfAt(raw &String, start i32) i32:
+    i i32 = start
+    while i + 1 < raw.size:
+        if raw.data[i] == '\r' and raw.data[i + 1] == '\n':
+            return i
+        i += 1
+    return -1
+
+// `and` reads both sides, so every index below is checked first
+
+// spaces and tabs around a header value go
+fn headTrim(raw &String, start i32, end i32) String:
+    a i32 = start
+    b i32 = end
+    while a < b:
+        c char = raw.data[a]
+        if c != ' ' and c != '\t':
+            break
+        a += 1
+    while b > a:
+        c char = raw.data[b - 1]
+        if c != ' ' and c != '\t':
+            break
+        b -= 1
+    return raw.substr(a, b - a)

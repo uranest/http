@@ -1,42 +1,123 @@
-fn servePeer(at i32) Status:
-    if at < 0 or at >= self.peerCount:
-        return Status::fail("http: bad peer\n")
+// one turn on a ready peer: finish the last reply, read, then answer every
+// whole request, pipelined ones included, while the socket takes the bytes
+fn turnPeer(peer &Peer, arena &Heap) PeerWait:
+    if peer.waiting():
+        if not self.flushOk(peer):
+            return PeerWait::close
+        if peer.waiting():
+            return PeerWait::write
+        if peer.shut:
+            return PeerWait::close
 
-    fill Status = self.fillPeer(&self.peerMem[at])
-    match fill:
+    read Status = self.readPeer(peer)
+    match read:
         case fail(e):
-            return Status::fail(e)
+            self.note(peer, e)
+            return PeerWait::close
         case pending():
-            return Status::fail("http: read pending\n")
         case ok():
-    if not self.requestReady(self.peerMem[at].raw):
-        return Status::ok()
 
+    while peer.frame.end > 0 or peer.frame.code != 0:
+        self.answer(peer, arena)
+        if not self.flushOk(peer):
+            return PeerWait::close
+        if peer.waiting():
+            return PeerWait::write
+        if peer.shut:
+            return PeerWait::close
+        peer.frame.read(&peer.raw, self.bodyCap)
+    return PeerWait::read
+
+fn flushOk(peer &Peer) bool:
+    sent Status = self.flushPeer(peer)
+    match sent:
+        case fail(e):
+            self.note(peer, e)
+            return False
+        case pending():
+            return False
+        case ok():
+            return True
+    return False
+
+// errors of a peer that never got a reply; a closed keep-alive peer is quiet
+fn note(peer &Peer, e String):
+    if e.size == 0 or peer.kept > 0:
+        return
+    io::err(e.chars())
+
+// the reply to the request at the front of raw goes into peer.out
+fn answer(peer &Peer, arena &Heap):
+    if peer.frame.code != 0:
+        self.refuse(peer)
+        return
+    @heap arena:
+    self.serveOne(peer)
+    @end
+    if arena.held > limits::arenaLimit:
+        arena.release()
+    else:
+        arena.reset()
+
+fn serveOne(peer &Peer):
     sock Socket
-    sock.fd = self.peerMem[at].fd
-    raw String = self.takeRequest(&self.peerMem[at])
+    sock.fd = peer.fd
+    raw String = self.takeRequest(peer)
     parsed Promise<Http::Request> = Http::Request::parse(raw, sock)
-    req Http::Request = match parsed:
-                        case fail(e):   return Status::fail(e)
-                        case pending(): return Status::fail("http: parse pending\n")
-                        case ok(got):   got
+    failed String
+    req Http::Request
+    match parsed:
+        case fail(e):
+            failed = e.trim()
+        case pending():
+            failed = "bad request"
+        case ok(got):
+            req = got
+    if failed.size > 0:
+        self.refuseWith(peer, 400, failed)
+        return
+    req.peer = peer.ip
+    req.trusted = self.trusts(peer.ip)
 
     closeNow bool = req.wantsClose()
+    clock time::Clock = time::Clock::new()
     res Http::Response = self.handleReq(&req)
     if req.method == "HEAD":
         res.omit = True
     res.keep = not closeNow
-    sent Status = self.reply(&req, &res)
-    match sent:
-        case fail(e):
-            return Status::fail(e)
-        case pending():
-            return Status::fail("http: send pending\n")
-        case ok():
-    self.peerMem[at].seen = time::now()
+    wire String = self.reply(&req, &res, clock.elapsed())
+    peer.out.append(&wire)
+    peer.kept += 1
     if closeNow:
-        self.peerMem[at].kept = -1
-        self.peerMem[at].fd = -1
-        return Status::ok()
-    self.peerMem[at].kept += 1
-    return Status::ok()
+        peer.shut = True
+
+fn refuse(peer &Peer):
+    why String = peer.frame.why
+    self.refuseWith(peer, peer.frame.code, why)
+
+// answer code with why, then close: the bytes after a bad request mean nothing
+fn refuseWith(peer &Peer, code i32, why String):
+    sock Socket
+    sock.fd = peer.fd
+    headers Map<String, String> = Map::new()
+    params Map<String, String> = Map::new()
+    args Map<String, String> = Map::new()
+    bad Http::Request = {
+        method: "-",
+        path: "-",
+        version: "HTTP/1.1",
+        body: "",
+        socket: sock,
+        headers: headers,
+        params: params,
+        args: args,
+        peer: peer.ip,
+        trusted: False
+    }
+    res Http::Response = Http::Response::status(code as Http::Status).text($"{why}\n")
+    res.keep = False
+    wire String = self.reply(&bad, &res, 0)
+    peer.out.append(&wire)
+    peer.shut = True
+    clean(peer.raw)
+    peer.frame.reset()

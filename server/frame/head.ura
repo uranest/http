@@ -1,0 +1,135 @@
+// request line, then every header line, up to the blank line
+fn readHead(raw &String, cap i32):
+    // blank lines before a request line are allowed and dropped
+    skip i32 = 0
+    while skip + 1 < raw.size:
+        if raw.data[skip] != '\r' or raw.data[skip + 1] != '\n':
+            break
+        skip += 2
+    if skip > 0:
+        rest String = raw.substr(skip, raw.size - skip)
+        raw = rest
+
+    sep i32 = raw.find("\r\n\r\n")
+    if sep < 0:
+        if raw.size > limits::headLimit:
+            self.refuse(431, "request head too large")
+        return
+    if sep + 4 > limits::headLimit:
+        self.refuse(431, "request head too large")
+        return
+
+    lineEnd i32 = crlfAt(raw, 0)
+    old bool = False
+    if not self.readLine(raw, lineEnd, &old):
+        return
+
+    hasLength bool = False
+    i i32 = lineEnd + 2
+    while i < sep:
+        end i32 = crlfAt(raw, i)
+        if not self.readField(raw, i, end, cap, &hasLength):
+            return
+        i = end + 2
+
+    if hasLength and self.chunked:
+        self.refuse(400, "both content-length and transfer-encoding")
+        return
+    if old and self.chunked:
+        self.refuse(400, "chunked body in HTTP/1.0")
+        return
+    self.head = sep + 4
+    self.scan = self.head
+
+// METHOD SP target SP HTTP/1.1
+fn readLine(raw &String, end i32, old &bool) bool:
+    sp1 i32 = -1
+    sp2 i32 = -1
+    for i in Range::new(0, end):
+        if raw.data[i] != ' ':
+            continue
+        if sp1 < 0:
+            sp1 = i
+        elif sp2 < 0:
+            sp2 = i
+        else:
+            self.refuse(400, "bad request line")
+            return False
+    if sp1 <= 0 or sp2 <= sp1 + 1:
+        self.refuse(400, "bad request line")
+        return False
+    method String = raw.substr(0, sp1)
+    if not headerToken(method):
+        self.refuse(400, "bad method")
+        return False
+    for i in Range::new(sp1 + 1, sp2):
+        code i32 = (raw.data[i] as u8) as i32
+        if code < 32 or code == 127:
+            self.refuse(400, "bad request target")
+            return False
+    version String = raw.substr(sp2 + 1, end - sp2 - 1)
+    if version == "HTTP/1.0":
+        old = True
+        return True
+    if version != "HTTP/1.1":
+        self.refuse(400, "bad http version")
+        return False
+    return True
+
+// name: value, with the name a token right before the colon
+fn readField(raw &String, start i32, end i32, cap i32, hasLength &bool) bool:
+    first char = raw.data[start]
+    if first == ' ' or first == '\t':
+        self.refuse(400, "folded header line")
+        return False
+    colon i32 = -1
+    for i in Range::new(start, end):
+        c char = raw.data[i]
+        code i32 = (c as u8) as i32
+        if colon < 0 and c == ':':
+            colon = i
+        elif (code < 32 and c != '\t') or code == 127:
+            self.refuse(400, "control byte in header")
+            return False
+    if colon <= start:
+        self.refuse(400, "bad header line")
+        return False
+    name String = raw.substr(start, colon - start)
+    if not headerToken(name):
+        self.refuse(400, "bad header name")
+        return False
+    key String = name.lower()
+    if key == "content-length":
+        if hasLength:
+            self.refuse(400, "two content-length headers")
+            return False
+        hasLength = True
+        return self.readLength(headTrim(raw, colon + 1, end), cap)
+    if key == "transfer-encoding":
+        if self.chunked:
+            self.refuse(400, "two transfer-encoding headers")
+            return False
+        coding String = headTrim(raw, colon + 1, end).lower()
+        if coding != "chunked":
+            self.refuse(501, "transfer-encoding not supported")
+            return False
+        self.chunked = True
+    return True
+
+// digits only, at most cap
+fn readLength(text String, cap i32) bool:
+    if text.size == 0 or text.size > 10:
+        self.refuse(400, "bad content-length")
+        return False
+    value i64 = 0
+    for i in Range::new(0, text.size):
+        c char = text.data[i]
+        if c < '0' or c > '9':
+            self.refuse(400, "bad content-length")
+            return False
+        value = value * 10 + ((c as i32) - ('0' as i32)) as i64
+    if value > cap as i64:
+        self.refuse(413, "request body too large")
+        return False
+    self.size = value as i32
+    return True

@@ -1,0 +1,44 @@
+fn failText(done Promise<Http::Reply>) String:
+    match done:
+        case fail(e):
+            return e
+        case pending():
+            return "pending"
+        case ok(_):
+            return "ok"
+    return ""
+
+fn wireChecks():
+    test::group("response headers")
+    res Http::Response = Http::Response::ok().text("hi")
+    res = res.header("X-Note", "a\r\nSet-Cookie: evil=1")
+    res = res.header("Bad Name", "x")
+    res = res.header("X-Zero", "a\r\n\r\n<script>")
+    wire String = res.bytes()
+    test::lacks("value cannot start a header", wire, "\r\nSet-Cookie: evil")
+    test::holds("value stays on its line", wire, "x-note: a  Set-Cookie: evil=1\r\n")
+    test::lacks("bad name is left out", wire, "bad name")
+    test::lacks("value cannot end the head", wire, "\r\n\r\n<script>")
+
+    moved Http::Response = Http::Response::redirect("/next\r\nSet-Cookie: evil=1")
+    movedWire String = moved.bytes()
+    test::lacks("redirect cannot add a header", movedWire, "\r\nSet-Cookie")
+    test::holds("redirect keeps the target", movedWire, "location: /next  Set-Cookie: evil=1\r\n")
+
+    test::group("cookies")
+    jar Http::Response = Http::Response::ok().text("hi")
+    jar = jar.cookie("sid", "abc; Domain=evil.example")
+    jar = jar.cookie("bad name", "x")
+    jar = jar.secureCookie("tok", "a\r\nb")
+    jarWire String = jar.bytes()
+    test::holds("cookie value loses ; and spaces", jarWire, "Set-Cookie: sid=abcDomain=evil.example; Path=/; HttpOnly; SameSite=Lax\r\n")
+    test::lacks("cookie cannot add attributes", jarWire, "; Domain=evil")
+    test::lacks("bad cookie name is left out", jarWire, "bad name")
+    test::holds("secure cookie stays on its line", jarWire, "Set-Cookie: tok=ab; Path=/; HttpOnly; Secure; SameSite=Lax\r\n")
+
+    test::group("client request line")
+    client Http::Client = Http::Client::tcp("127.0.0.1", 1)
+    empty String
+    test::same("space in path", failText(client.call("GET", "/a b", empty)), "http: bad path\n")
+    test::same("line break in path", failText(client.call("GET", "/a\r\nX-Evil: 1", empty)), "http: bad path\n")
+    test::same("bad method", failText(client.call("GET /x HTTP/1.1\r\n", "/", empty)), "http: bad method\n")

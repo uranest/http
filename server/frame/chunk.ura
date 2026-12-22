@@ -1,0 +1,72 @@
+// size CRLF data CRLF ... 0 CRLF [trailers] CRLF
+fn readChunks(raw &String, cap i32):
+    while True:
+        lineEnd i32 = crlfAt(raw, self.scan)
+        if lineEnd < 0:
+            if raw.size - self.scan > 4096:
+                self.refuse(400, "chunk line too long")
+                return
+            self.dropRead(raw)
+            return
+
+        size i64 = 0
+        digits i32 = 0
+        i i32 = self.scan
+        while i < lineEnd:
+            digit i32 = hexNibble(raw.data[i])
+            if digit < 0:
+                break
+            size = size * 16 + digit as i64
+            digits += 1
+            i += 1
+            if digits > 8:
+                self.refuse(413, "request body too large")
+                return
+        bad bool = digits == 0
+        if i < lineEnd:
+            bad = bad or raw.data[i] != ';'
+        if bad:
+            self.refuse(400, "bad chunk size")
+            return
+
+        if size == 0:
+            self.readTrailers(raw, lineEnd + 2)
+            return
+        if (self.body.size as i64) + size > cap as i64:
+            self.refuse(413, "request body too large")
+            return
+
+        start i32 = lineEnd + 2
+        count i32 = size as i32
+        if raw.size < start + count + 2:
+            self.dropRead(raw)
+            return
+        if raw.data[start + count] != '\r' or raw.data[start + count + 1] != '\n':
+            self.refuse(400, "bad chunk end")
+            return
+        self.body.appendAt(raw, start, count)
+        self.scan = start + count + 2
+
+// trailers after the last chunk are read past, not kept
+fn readTrailers(raw &String, start i32):
+    if raw.size >= start + 2:
+        if raw.data[start] == '\r' and raw.data[start + 1] == '\n':
+            self.end = start + 2
+            return
+    i i32 = start
+    while i + 3 < raw.size:
+        if raw.data[i] == '\r' and raw.data[i + 1] == '\n' and raw.data[i + 2] == '\r' and raw.data[i + 3] == '\n':
+            self.end = i + 4
+            return
+        i += 1
+    if raw.size - start > limits::headLimit:
+        self.refuse(431, "trailers too large")
+
+// chunks already in body leave raw, so raw stays one chunk long
+fn dropRead(raw &String):
+    if self.scan <= self.head:
+        return
+    kept String = raw.substr(0, self.head)
+    kept.appendAt(raw, self.scan, raw.size - self.scan)
+    raw = kept
+    self.scan = self.head

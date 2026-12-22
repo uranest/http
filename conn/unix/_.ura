@@ -15,6 +15,9 @@ pub fn unix(path String) Promise<Conn>:
     if cstd::connect(fd, sock, 110) < 0:
         cstd::close(fd)
         return Promise::fail($"http: cannot connect to {path}\n")
+    quiet Socket
+    quiet.fd = fd
+    quiet.quietPipe()
     conn Conn
     conn.fd = fd
     return Promise::ok(conn)

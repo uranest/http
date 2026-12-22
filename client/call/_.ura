@@ -7,7 +7,21 @@ fn open() Promise<Conn>:
         case Target::BACKEND:
             return Promise::ok(Conn::backend(self.fd))
 
+// a path that could break the request line: empty, or with a space or a control letter
+fn badTarget(path String) bool:
+    if path.size == 0:
+        return True
+    for i in Range::new(0, path.size):
+        code i32 = (path.data[i] as u8) as i32
+        if code <= 32 or code == 127:
+            return True
+    return False
+
 fn call(method String, path String, body String) Promise<Http::Reply>:
+    if not headerToken(method):
+        return Promise::fail("http: bad method\n")
+    if self.badTarget(path):
+        return Promise::fail("http: bad path\n")
     conn Conn = match self.open():
                 case fail(e):   return Promise::fail(e)
                 case pending(): return Promise::fail("http: connect pending\n")

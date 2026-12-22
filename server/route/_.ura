@@ -64,12 +64,12 @@ fn splitPath(path String) Array<String>:
     parts Array<String>
     i i32 = 0
     while i < path.size:
-        while i < path.size and path.data[i] == '/':
+        while i < path.size and byteAt(&path, i) == '/':
             i += 1
         if i >= path.size:
             break
         start i32 = i
-        while i < path.size and path.data[i] != '/':
+        while i < path.size and byteAt(&path, i) != '/':
             i += 1
         parts.push(path.substr(start, i - start))
     return parts

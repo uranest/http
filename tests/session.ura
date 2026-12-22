@@ -1,0 +1,59 @@
+fn isHex(text String) bool:
+    for i in Range::new(0, text.size):
+        c char = text.data[i]
+        digit bool = c >= '0' and c <= '9'
+        letter bool = c >= 'a' and c <= 'f'
+        if not digit and not letter:
+            return False
+    return True
+
+fn sessionChecks():
+    test::group("crypt")
+    test::same("sha256 abc", crypt::hex(crypt::sum("abc")),
+               "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    test::same("sha256 empty", crypt::hex(crypt::sum("")),
+               "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+    test::same("sha256 two blocks",
+               crypt::hex(crypt::sum("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
+               "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
+    test::same("hmac", crypt::hex(crypt::hmac("key", "The quick brown fox jumps over the lazy dog")),
+               "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8")
+    test::same("pbkdf2 1", crypt::hex(crypt::pbkdf2("password", "salt", 1)),
+               "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b")
+    test::same("pbkdf2 2", crypt::hex(crypt::pbkdf2("password", "salt", 2)),
+               "ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43")
+    test::same("pbkdf2 4096", crypt::hex(crypt::pbkdf2("password", "salt", 4096)),
+               "c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a")
+    test::check("same", crypt::same("abc", "abc"))
+    test::check("not same", not crypt::same("abc", "abd"))
+    test::check("not same size", not crypt::same("abc", "abcd"))
+
+    test::group("tokens")
+    a String = newToken()
+    b String = newToken()
+    test::same("token size", a.size, 64)
+    test::check("token hex", isHex(a))
+    test::check("tokens differ", a != b)
+    salt String = newSalt()
+    test::same("salt size", salt.size, 32)
+    test::check("salt hex", isHex(salt))
+
+    test::group("passwords")
+    stored String = hashPass("hunter22", salt)
+    head String = $"{salt}$pbkdf2-sha256$100000$"
+    test::check("hash keeps salt first", stored.startsWith(head.chars()))
+    test::check("right password", checkPass("hunter22", stored))
+    test::check("wrong password", not checkPass("hunter23", stored))
+    test::check("empty password", not checkPass("", stored))
+    test::check("new hash is current", not passIsOld(stored))
+    cheap String = hashPass("hunter22", salt, 1000)
+    test::check("own rounds", checkPass("hunter22", cheap))
+    test::check("few rounds is old", passIsOld(cheap))
+    bent String = cheap.replace("$1000$", "$1001$")
+    test::check("rounds are part of the hash", not checkPass("hunter22", bent))
+    test::check("garbage", not checkPass("hunter22", "nothing here"))
+
+    old String = $"abc${oldPassMix("abc:hunter22:abc")}"
+    test::check("old hash still logs in", checkPass("hunter22", old))
+    test::check("old hash wrong password", not checkPass("hunter2", old))
+    test::check("old hash is old", passIsOld(old))

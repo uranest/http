@@ -7,6 +7,8 @@ struct Request:
     headers Map<String, String>
     params Map<String, String>
     args Map<String, String>
+    peer String      // address of the other end of the socket
+    trusted bool     // the peer is a proxy the app trusts
 
     use "./parse"
     use "./send"
@@ -49,3 +51,18 @@ struct Request:
             return True
         return False
 
+
+    // the client address: the peer, or the last X-Forwarded-For entry
+    // when the peer is a trusted proxy
+    fn ip() String:
+        if not self.trusted:
+            return self.peer
+        chain String = self.header("x-forwarded-for")
+        if chain.size == 0:
+            return self.peer
+        cut i32 = chain.size - 1
+        while cut >= 0:
+            if chain.data[cut] == ',':
+                break
+            cut -= 1
+        return chain.substr(cut + 1, chain.size - cut - 1).trim()

@@ -1,0 +1,221 @@
+// a live server in a child process, driven over raw sockets
+
+serverPort i32 = 18431
+
+fn bigText() String:
+    out String
+    piece String = "0123456789abcdef"
+    while out.size < 4194304:
+        out.append(&piece)
+    return out
+
+fn runServer():
+    env::set("HTTPWORKERS", "2")
+    limits::headWait = 1
+    app Http = Http::new()
+    app = app.hush().maxBody(4096).peersPerIp(3)
+    app.get("/", req &Http::Request) Http::Response:
+        return Http::Response::ok().text("hi")
+    app.post("/echo", req &Http::Request) Http::Response:
+        return Http::Response::ok().text(req.body)
+    app.get("/big", req &Http::Request) Http::Response:
+        return Http::Response::ok().text(bigText())
+    app.get("/scheme", req &Http::Request) Http::Response:
+        return Http::Response::ok().text(req.scheme())
+    app.get("/ip", req &Http::Request) Http::Response:
+        return Http::Response::ok().text(req.ip())
+    app.get("/note", req &Http::Request) Http::Response:
+        return Http::Response::ok().text("noted").header("X-Note", req.query("v"))
+    match app.listen(serverPort):
+        case fail(e):
+            io::err(e.chars())
+        case pending():
+        case ok():
+    exit(1)
+
+fn startServer() Promise<Process>:
+    proc Process = match Process::new():
+                   case fail(e):   return Promise::fail(e)
+                   case pending(): return Promise::fail("fork pending\n")
+                   case ok(got):   got
+    if proc.isChild():
+        runServer()
+        exit(1)
+    if not test::waitPort(serverPort, 5000):
+        test::stop(&proc)
+        return Promise::fail("server did not start\n")
+    return Promise::ok(proc)
+
+fn get(path String) String:
+    return $"GET {path} HTTP/1.1\r\nHost: t\r\n\r\n"
+
+fn serverChecks():
+    test::group("server")
+    started Promise<Process> = startServer()
+    proc Process
+    match started:
+        case fail(e):
+            test::fail("start", e.trim())
+            return
+        case pending():
+            test::fail("start", "pending")
+            return
+        case ok(got):
+            proc = got
+
+    plain String = test::talk(serverPort, get("/"))
+    test::holds("get", plain, "HTTP/1.1 200 OK")
+    test::holds("get body", plain, "\r\n\r\nhi")
+
+    two String = test::talk(serverPort, $"{get("/")}POST /echo HTTP/1.1\r\nContent-Length: 3\r\n\r\nabc")
+    test::same("pipelined replies", replies(two), 2)
+    test::holds("pipelined second", two, "\r\n\r\nabc")
+
+    framingChecks()
+    limitChecks()
+    slowChecks()
+    trustChecks()
+
+    test::stop(&proc)
+
+fn framingChecks():
+    test::group("framing")
+    chunked String = test::talk(serverPort, "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"
+                                      "3\r\nabc\r\n4;note=x\r\ndefg\r\n0\r\n\r\n")
+    test::holds("chunked body", chunked, "Content-Length: 7\r\n")
+    test::holds("chunked body text", chunked, "\r\n\r\nabcdefg")
+
+    trailer String = test::talk(serverPort, "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"
+                                      "2\r\nok\r\n0\r\nX-Sum: 1\r\n\r\n")
+    test::holds("chunked trailers", trailer, "\r\n\r\nok")
+
+    both String = test::talk(serverPort, "POST /echo HTTP/1.1\r\nContent-Length: 4\r\nTransfer-Encoding: chunked\r\n\r\n"
+                                   "0\r\n\r\nGET /smuggled HTTP/1.1\r\n\r\n")
+    test::holds("length and chunked", both, "HTTP/1.1 400")
+    test::same("nothing smuggled", replies(both), 1)
+
+    twice String = test::talk(serverPort, "POST /echo HTTP/1.1\r\nContent-Length: 3\r\nContent-Length: 30\r\n\r\nabc")
+    test::holds("two lengths", twice, "HTTP/1.1 400")
+    test::holds("bad length", test::talk(serverPort, "POST /echo HTTP/1.1\r\nContent-Length: 3x\r\n\r\nabc"), "HTTP/1.1 400")
+    test::holds("negative length", test::talk(serverPort, "POST /echo HTTP/1.1\r\nContent-Length: -1\r\n\r\n"), "HTTP/1.1 400")
+    test::holds("space before colon", test::talk(serverPort, "POST /echo HTTP/1.1\r\nContent-Length : 3\r\n\r\nabc"), "HTTP/1.1 400")
+    test::holds("folded header", test::talk(serverPort, "GET / HTTP/1.1\r\nX-A: 1\r\n  2\r\n\r\n"), "HTTP/1.1 400")
+    test::holds("bare line feed", test::talk(serverPort, "GET / HTTP/1.1\r\nX-A: 1\nContent-Length: 3\r\n\r\nabc"), "HTTP/1.1 400")
+    test::holds("gzip coding", test::talk(serverPort, "POST /echo HTTP/1.1\r\nTransfer-Encoding: gzip\r\n\r\n"), "HTTP/1.1 501")
+    test::holds("bad chunk size", test::talk(serverPort, "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\n"), "HTTP/1.1 400")
+    test::holds("bad chunk end", test::talk(serverPort, "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nabc\r\n0\r\n\r\n"), "HTTP/1.1 400")
+    test::holds("chunked in 1.0", test::talk(serverPort, "POST /echo HTTP/1.0\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"), "HTTP/1.1 400")
+    test::holds("bad version", test::talk(serverPort, "GET / HTTP/2.0\r\n\r\n"), "HTTP/1.1 400")
+    target String = "GET /a"
+    target.push(1 as char)
+    target.join("b HTTP/1.1\r\n\r\n")
+    test::holds("bad target", test::talk(serverPort, target), "HTTP/1.1 400")
+    test::holds("blank lines first", test::talk(serverPort, $"\r\n\r\n{get("/")}"), "HTTP/1.1 200")
+    test::holds("empty query", test::talk(serverPort, get("/?")), "HTTP/1.1 200")
+    test::holds("query only", test::talk(serverPort, get("?a=1")), "HTTP/1.1 ")
+    test::holds("empty cookie", test::talk(serverPort, "GET / HTTP/1.1\r\nCookie: \r\n\r\n"), "HTTP/1.1 200")
+
+    split Socket = test::connect("split dial", "", serverPort)
+    if split.fd < 0:
+        return
+    test::send(&split, $"{get("/")}POST /echo HTTP/1.1\r\nContent-Le")
+    time::sleep(150)
+    test::send(&split, "ngth: 5\r\n\r\nhel")
+    time::sleep(150)
+    test::send(&split, "lo")
+    halves String = test::hear(&split, 400)
+    split.close()
+    test::same("split request replies", replies(halves), 2)
+    test::holds("split request body", halves, "\r\n\r\nhello")
+
+    injected String = test::talk(serverPort, get("/note?v=a%0d%0aSet-Cookie:%20evil=1"))
+    test::lacks("query cannot add a header", injected, "\r\nSet-Cookie")
+
+fn limitChecks():
+    test::group("limits")
+    test::holds("body too large", test::talk(serverPort, "POST /echo HTTP/1.1\r\nContent-Length: 5000\r\n\r\n"), "HTTP/1.1 413")
+    chunks String = "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"
+    block String = "x"
+    block = block.repeat(2048)
+    for i in Range::new(0, 3):
+        chunks.join("800\r\n")
+        chunks.append(&block)
+        chunks.join("\r\n")
+    chunks.join("0\r\n\r\n")
+    test::holds("chunked too large", test::talk(serverPort, chunks), "HTTP/1.1 413")
+
+    head String = "GET / HTTP/1.1\r\nX-Big: "
+    filler String = "y"
+    filler = filler.repeat(70000)
+    head.append(&filler)
+    head.join("\r\n\r\n")
+    test::holds("head too large", test::talk(serverPort, head), "HTTP/1.1 431")
+
+fn slowChecks():
+    test::group("slow clients")
+    // three readers that never read a 4MB reply; two workers must stay free
+    lazy Array<Socket>
+    for i in Range::new(0, 3):
+        match test::dial("", serverPort):
+            case ok(sock):
+                test::send(&sock, get("/big"))
+                lazy.push(sock)
+            case fail(_):
+            case pending():
+    time::sleep(300)
+    clock time::Clock = time::Clock::new()
+    quick String = test::talk(serverPort, get("/"))
+    test::holds("served past slow readers", quick, "\r\n\r\nhi")
+    test::check("served fast", clock.elapsed() < 2000, $"{clock.elapsed()}ms")
+    for i in Range::new(0, lazy.size):
+        lazy[i].close()
+
+    // hanging up in the middle of a reply must not stop the server
+    for i in Range::new(0, 5):
+        match test::dial("", serverPort):
+            case ok(sock):
+                test::send(&sock, get("/big"))
+                time::sleep(20)
+                sock.close()
+            case fail(_):
+            case pending():
+    time::sleep(300)
+    test::holds("alive after hang-ups", test::talk(serverPort, get("/")), "\r\n\r\nhi")
+
+    // a request line that never ends is dropped after headSeconds
+    slow Socket = test::connect("slow dial", "", serverPort)
+    if slow.fd < 0:
+        return
+    test::send(&slow, "GET / HTTP/1.1\r\nX-Slow: ")
+    test::check("slow head dropped", test::hungUp(&slow, 4000))
+    slow.close()
+
+fn trustChecks():
+    test::group("proxies")
+    https String = "GET /scheme HTTP/1.1\r\nX-Forwarded-Proto: https\r\n\r\n"
+    test::holds("trusted proxy sets https", test::talk(serverPort, https), "\r\n\r\nhttps")
+    test::holds("other peer cannot", test::talkFrom("127.0.0.2", serverPort, https), "\r\n\r\nhttp")
+    test::lacks("other peer cannot say https", test::talkFrom("127.0.0.2", serverPort, https), "\r\n\r\nhttps")
+    forwarded String = "GET /ip HTTP/1.1\r\nX-Forwarded-For: 10.0.0.9, 203.0.113.7\r\n\r\n"
+    test::holds("trusted proxy names the client", test::talk(serverPort, forwarded), "\r\n\r\n203.0.113.7")
+    test::holds("other peer is itself", test::talkFrom("127.0.0.2", serverPort, forwarded), "\r\n\r\n127.0.0.2")
+
+    test::group("connections per address")
+    // let the server see the earlier connections from 127.0.0.2 close
+    time::sleep(300)
+    held Array<Socket>
+    for i in Range::new(0, 3):
+        match test::dial("127.0.0.2", serverPort):
+            case ok(sock):
+                held.push(sock)
+            case fail(_):
+            case pending():
+    time::sleep(200)
+    extra Socket = test::connect("fourth dial", "127.0.0.2", serverPort)
+    if extra.fd < 0:
+        return
+    test::check("fourth connection refused", test::hungUp(&extra, 1000))
+    extra.close()
+    test::holds("trusted address not capped", test::talk(serverPort, get("/")), "\r\n\r\nhi")
+    for i in Range::new(0, held.size):
+        held[i].close()

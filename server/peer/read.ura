@@ -1,78 +1,63 @@
-fn joinBytes(left String, right String) String:
-    out String = left
-    out.append(&right)
-    return out
-
-
-fn headEnd(raw String) i32:
-    mark String = "\r\n\r\n"
-    return raw.find(mark.chars())
-
-fn isContentLength(name String) bool:
-    want String = "content-length"
-    text String = name.trim().lower()
-    return text == want
-
-fn bodyNeed(raw String, sep i32) i32:
-    i i32 = 0
-    while i < sep and raw.data[i] != '\n':
-        i += 1
-    if i < sep:
-        i += 1
-    while i < sep:
-        start i32 = i
-        while i < sep and raw.data[i] != '\r':
-            i += 1
-        line String = raw.substr(start, i - start)
-        colon i32 = line.find(":")
-        if colon > 0:
-            name String = line.substr(0, colon)
-            if self.isContentLength(name):
-                value String = line.substr(colon + 1, line.size - colon - 1).trim()
-                need i32 = value.to<i32>()
-                if need < 0:
-                    return 0
-                return need
-        if i + 2 <= sep:
-            i += 2
-        else:
-            i = sep
-    return 0
-
-fn requestReady(raw String) bool:
-    sep i32 = self.headEnd(raw)
-    if sep < 0:
-        return False
-    need i32 = self.bodyNeed(raw, sep)
-    have i32 = raw.size - sep - 4
-    return have >= need
-
-fn takeRequest(peer &Peer) String:
-    sep i32 = self.headEnd(peer.raw)
-    need i32 = self.bodyNeed(peer.raw, sep)
-    end i32 = sep + 4 + need
-    one String = peer.raw.substr(0, end)
-    rest String = peer.raw.substr(end, peer.raw.size - end)
-    peer.raw = rest
-    return one
-
-fn fillPeer(peer &Peer) Status:
+// what the socket has now, up to one whole request; never inside an arena,
+// so the bytes stay with the peer between turns
+fn readPeer(peer &Peer) Status:
     sock Socket
     sock.fd = peer.fd
-    limit i32 = 8388608
-    while not self.requestReady(peer.raw):
-        if peer.raw.size > limit:
-            return Status::fail("http: request too large\n")
-        got Promise<String> = sock.recv(8192)
-        match got:
-            case fail(e):
-                return Status::fail(e)
-            case pending():
+    while True:
+        peer.frame.read(&peer.raw, self.bodyCap)
+        if peer.frame.end > 0 or peer.frame.code != 0:
+            return Status::ok()
+        got Promise<String> = sock.recv(65536)
+        part String = match got:
+                      case fail(e):   return Status::fail(e)
+                      case pending(): return Status::ok()
+                      case ok(text):  text
+        if part.size == 0:
+            if peer.raw.size == 0:
+                return Status::fail("")
+            return Status::fail("http: short request\n")
+        if peer.raw.size == 0:
+            peer.began = time::now()
+        peer.raw.append(&part)
+        peer.seen = time::now()
+    return Status::ok()
+
+// the next whole request, chunked bodies joined; the rest stays in raw
+fn takeRequest(peer &Peer) String:
+    one String
+    if peer.frame.chunked:
+        one = peer.raw.substr(0, peer.frame.head)
+        one.append(&peer.frame.body)
+    else:
+        one = peer.raw.substr(0, peer.frame.end)
+    end i32 = peer.frame.end
+    rest String = peer.raw.substr(end, peer.raw.size - end)
+    peer.raw = rest
+    if peer.raw.size == 0:
+        peer.began = 0
+    else:
+        peer.began = time::now()
+    peer.frame.reset()
+    return one
+
+// send what the socket takes now; ok with bytes left means wait for write
+fn flushPeer(peer &Peer) Status:
+    sock Socket
+    sock.fd = peer.fd
+    while peer.sent < peer.out.size:
+        left i32 = peer.out.size - peer.sent
+        count i64 = cstd::send(peer.fd, (&peer.out.data[peer.sent]) as char[], left as u64, cstd::MSG_NOSIGNAL)
+        if count < 0:
+            if sock.wouldBlock():
                 return Status::ok()
-            case ok(part):
-                if part.size == 0:
-                    if peer.raw.size == 0:
-                        return Status::fail("http: empty request\n")
-                    return Status::fail("http: short request\n")
-                peer.raw = self.joinBytes(peer.raw, part)
+            return Status::fail(errnoText("send"))
+        if count == 0:
+            return Status::fail("http: send closed\n")
+        peer.sent += count as i32
+        peer.seen = time::now()
+    if peer.out.capacity > 65536:
+        clean(peer.out)
+    else:
+        peer.out.clear()
+    peer.sent = 0
     return Status::ok()

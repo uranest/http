@@ -20,7 +20,10 @@ fn need(keys Array<String>) Promise<Json>:
         return Promise::fail("http: missing field\n")
     return Promise::ok(doc)
 
+// https only when a trusted proxy says so in X-Forwarded-Proto
 fn scheme() String:
+    if not self.trusted:
+        return "http"
     forwarded String = self.header("x-forwarded-proto").trim().lower()
     https String = "https"
     if forwarded == https:

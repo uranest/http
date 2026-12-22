@@ -1,0 +1,11 @@
+// crypt — hashes and random bytes for sessions and passwords.
+//
+//     token String = crypt::hex(crypt::mustRandom(32))
+//     key String = crypt::pbkdf2(pass, salt, 100000)
+
+mod crypt:
+    // pbkdf2 rounds for new password hashes; each hash keeps its own count
+    hashRounds i32 = 100000
+
+    use "./sha"
+    use "./random"

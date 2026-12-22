@@ -1,0 +1,46 @@
+// count bytes from the kernel's random source
+fn random(count i32) Promise<String>:
+    file File = match File::open("/dev/urandom"):
+                case fail(e):   return Promise::fail(e)
+                case pending(): return Promise::fail("crypt: random pending\n")
+                case ok(got):   got
+    out String
+    while out.size < count:
+        part String = match file.read(count - out.size):
+                      case fail(e):   return Promise::fail(e)
+                      case pending(): return Promise::fail("crypt: random pending\n")
+                      case ok(got):   got
+        if part.size == 0:
+            return Promise::fail("crypt: random source is empty\n")
+        out.append(&part)
+    return Promise::ok(out)
+
+// random bytes or stop: a guessable token is worse than no token
+fn mustRandom(count i32) String:
+    match crypt::random(count):
+        case fail(e):
+            fatal($"crypt: no random source: {e}")
+        case pending():
+            fatal("crypt: no random source\n")
+        case ok(got):
+            return got
+    empty String
+    return empty
+
+fn hex(bytes String) String:
+    digits String = "0123456789abcdef"
+    out String
+    for i in Range::new(0, bytes.size):
+        b i32 = (bytes.data[i] as u8) as i32
+        out.push(digits.data[b >> 4])
+        out.push(digits.data[b & 15])
+    return out
+
+// same bytes, in a time that does not depend on where they differ
+fn same(left String, right String) bool:
+    if left.size != right.size:
+        return False
+    diff i32 = 0
+    for i in Range::new(0, left.size):
+        diff = diff | (((left.data[i] as u8) as i32) ^ ((right.data[i] as u8) as i32))
+    return diff == 0

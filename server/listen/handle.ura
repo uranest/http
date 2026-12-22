@@ -51,19 +51,38 @@ fn handleReq(req &Http::Request) Http::Response:
     res Http::Response = h(req)
     return self.applyCors(req, res)
 
-fn logHit(req &Http::Request, res &Http::Response):
+fn logHit(req &Http::Request, res &Http::Response, ms i64):
     if self.quiet:
         return
-    line String = $"{req.method} {req.path}"
     code i32 = res.status as i32
+    fd i32 = 1
+    level String = "info"
+    tone i8[] = io::cyan
     if code >= 500:
-        io::err(line.chars())
-        return
-    if code >= 400:
-        io::warn(line.chars())
-        return
-    io::info(line.chars())
+        fd = 2
+        level = "err "
+        tone = io::red
+    else:
+        if code >= 400:
+            fd = 2
+            level = "warn"
+            tone = io::yellow
+    tty bool = io::isTerm(fd)
+    status String = String::new(code)
+    took String = String::new(ms as i32)
+    line String
+    line.join(io::paint(tty, tone, level).chars())
+    line.join("  ")
+    line.join(io::paint(tty, tone, status).chars())
+    line.join("  ")
+    line.join(io::paint(tty, io::white, req.method).chars())
+    line.join("  ")
+    line.join(req.path.chars())
+    line.join("  ")
+    line.join(io::paintDim(tty, $"{took}ms").chars())
+    cstd::dprintf(fd, "%s\n", line.chars())
 
-fn reply(req &Http::Request, res &Http::Response) Status:
-    self.logHit(req, res)
-    return req.respond(res)
+// log the hit, then the bytes to send
+fn reply(req &Http::Request, res &Http::Response, ms i64) String:
+    self.logHit(req, res, ms)
+    return res.bytes()

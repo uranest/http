@@ -62,38 +62,68 @@ fn openPeer(fd i32):
             sock.close()
             return
         case ok():
+    sock.quietPipe()
+    ip String
+    match sock.peer():
+        case ok(address):
+            ip = address.ip()
+        case fail(_):
+        case pending():
+    if self.ipFull(ip):
+        sock.close()
+        return
+
     slot i32 = -1
     for i in Range::new(0, self.peerCount):
         if not self.peerMem[i].live and slot < 0:
             slot = i
     if slot < 0:
         if self.peerCount >= self.peerCap:
-            cstd::close(fd)
+            sock.close()
             return
         slot = self.peerCount
         self.peerCount += 1
     else:
         self.peerMem[slot].close()
-    self.peerMem[slot] = Peer::open(fd)
+    self.peerMem[slot] = Peer::open(fd, ip)
     self.watch.add(fd)
 
+// one address may hold ipCap connections; trusted proxies hold any number
+fn ipFull(ip String) bool:
+    if ip.size == 0 or self.trusts(ip):
+        return False
+    held i32 = 0
+    for i in Range::new(0, self.peerCount):
+        if self.peerMem[i].live and self.peerMem[i].ip == ip:
+            held += 1
+    return held >= self.ipCap
+
+// a peer goes when it stops moving: idleSeconds without a byte read or sent,
+// or headSeconds to send a request line and its headers
 fn reapIdle():
     now i64 = time::now()
     for i in Range::new(0, self.peerCount):
         if not self.peerMem[i].live or self.peerMem[i].busy:
             continue
-        if now - self.peerMem[i].seen < 30:
+        idle bool = now - self.peerMem[i].seen >= limits::idleWait
+        began i64 = self.peerMem[i].began
+        slow bool = began > 0 and self.peerMem[i].frame.head == 0 and now - began >= limits::headWait
+        if not idle and not slow:
             continue
         if self.peerMem[i].fd >= 0:
             self.watch.drop(self.peerMem[i].fd)
         self.peerMem[i].close()
 
+// out of file descriptors: stop accepting for a second instead of spinning
 fn takeAccept():
     while True:
         accepted Promise<Socket> = self.server.accept()
         sock Socket
         match accepted:
             case fail(_):
+                code i32 = cstd::errno()
+                if code == cstd::EMFILE or code == cstd::ENFILE:
+                    self.acceptRest = time::now() + 1
                 return
             case pending():
                 return

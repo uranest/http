@@ -13,8 +13,11 @@ fn reason() String:
         case Http::Status::notFound:         return "Not Found"
         case Http::Status::methodNotAllowed: return "Method Not Allowed"
         case Http::Status::conflict:         return "Conflict"
+        case Http::Status::tooLarge:         return "Content Too Large"
         case Http::Status::unprocessable:    return "Unprocessable Entity"
+        case Http::Status::headersTooLarge:  return "Request Header Fields Too Large"
         case Http::Status::internalError:    return "Internal Server Error"
+        case Http::Status::notImplemented:   return "Not Implemented"
         case Http::Status::badGateway:       return "Bad Gateway"
         case Http::Status::unavailable:      return "Service Unavailable"
         case Http::Status::cont:             return "Continue"
@@ -34,9 +37,11 @@ fn bytes() String:
         name String = names[i]
         if name == "content-type" or name == "content-length" or name == "connection":
             continue
+        if not headerToken(name):
+            continue
         match self.headers.get(name):
             case some(value):
-                line String = $"{name}: {value}\r\n"
+                line String = $"{name}: {headerSafe(value)}\r\n"
                 out.join($line)
             case none():
     for j in Range::new(0, self.cookies.size):

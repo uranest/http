@@ -1,3 +1,14 @@
+// Defaults for every server; maxBody, peersPerIp and trust change them per app.
+// Names stay distinct: a global shadows a local of the same name.
+mod limits:
+    headLimit i32 = 65536      // request line and headers
+    bodyLimit i32 = 8388608    // request body
+    headWait i64 = 10          // seconds to send a request line and its headers
+    idleWait i64 = 30          // seconds without a byte read or sent
+    ipLimit i32 = 64           // open connections from one untrusted address
+    arenaLimit i32 = 4194304   // a worker arena past this is freed after the reply
+
+use "./frame"
 use "./peer"
 
 type Handler = fn(&Http::Request) Http::Response
@@ -38,6 +49,10 @@ struct Http:
     quiet bool
     wakeRead i32
     wakeWrite i32
+    bodyCap i32
+    ipCap i32
+    proxies Array<String>
+    acceptRest i64
 
     pub fn new() Http:
         app Http
@@ -46,10 +61,41 @@ struct Http:
     fn readyFd():
         self.wakeRead = -1
         self.wakeWrite = -1
+        if self.bodyCap <= 0:
+            self.bodyCap = limits::bodyLimit
+        if self.ipCap <= 0:
+            self.ipCap = limits::ipLimit
 
     fn hush() Http:
         self.quiet = True
         return self
+
+    // largest request body in bytes; a bigger one gets 413
+    fn maxBody(bytes i32) Http:
+        self.bodyCap = bytes
+        return self
+
+    // open connections one untrusted address may hold
+    fn peersPerIp(count i32) Http:
+        self.ipCap = count
+        return self
+
+    // proxies whose X-Forwarded-Proto and X-Forwarded-For are believed;
+    // 127.0.0.1 is always trusted
+    fn trust(ips Array<String>) Http:
+        for i in Range::new(0, ips.size):
+            ip String
+            ip = ips[i]
+            self.proxies.push(ip)
+        return self
+
+    fn trusts(ip String) bool:
+        if ip == "127.0.0.1":
+            return True
+        for i in Range::new(0, self.proxies.size):
+            if self.proxies[i] == ip:
+                return True
+        return False
 
     use "./route"
     use "./docs"
@@ -140,6 +186,10 @@ operator = (left &Http, right &Http):
     left.wakeWrite = right.wakeWrite
     right.wakeRead = -1
     right.wakeWrite = -1
+    left.bodyCap = right.bodyCap
+    left.ipCap = right.ipCap
+    left.proxies = right.proxies
+    left.acceptRest = right.acceptRest
 
 operator = (left &Route, right &Route):
     left.method = right.method

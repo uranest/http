@@ -1,0 +1,14 @@
+// counting HTTP responses in a raw stream; the socket helpers live in test
+
+// how many responses are in a stream
+fn replies(stream String) i32:
+    count i32 = 0
+    i i32 = 0
+    mark String = "HTTP/1.1 "
+    while i + mark.size <= stream.size:
+        if stream.startsAt(i, mark.chars()):
+            count += 1
+            i += mark.size
+        else:
+            i += 1
+    return count

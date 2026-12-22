@@ -35,6 +35,8 @@ operator = (left &Http::Request, right &Http::Request):
     left.headers = right.headers
     left.params = right.params
     left.args = right.args
+    left.peer = right.peer
+    left.trusted = right.trusted
 
 operator = (left &Http::Response, right &Http::Response):
     left.status = right.status

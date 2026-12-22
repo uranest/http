@@ -1,32 +1,61 @@
+// what a peer waits for after its turn
+enum PeerWait:
+    read
+    write
+    close
+
 struct Peer:
     fd i32
-    raw String
+    ip String
+    raw String     // bytes read and not yet served
+    out String     // reply bytes not yet sent
+    sent i32       // bytes of out already sent
+    shut bool      // close once out is sent
+    frame Frame
     kept i32
-    seen i64
+    seen i64       // last byte read or sent
+    began i64      // first byte of the request in raw, 0 when raw is empty
     busy bool
     live bool
 
-    pub fn open(fd i32) Peer:
+    pub fn open(fd i32, ip String) Peer:
         peer Peer
         peer.fd = fd
+        peer.ip = ip
         peer.seen = time::now()
         peer.live = True
         return peer
+
+    // reply bytes still to send
+    fn waiting() bool:
+        return self.sent < self.out.size
 
     fn close():
         if self.fd >= 0:
             cstd::close(self.fd)
         self.fd = -1
-        self.raw.clear()
+        clean(self.raw)
+        clean(self.out)
+        self.sent = 0
+        self.shut = False
+        self.frame.reset()
+        self.ip.clear()
+        self.began = 0
         self.busy = False
         self.live = False
         self.kept = 0
 
 operator = (left &Peer, right &Peer):
     left.fd = right.fd
+    left.ip = right.ip
     left.raw = right.raw
+    left.out = right.out
+    left.sent = right.sent
+    left.shut = right.shut
+    left.frame = right.frame
     left.kept = right.kept
     left.seen = right.seen
+    left.began = right.began
     left.busy = right.busy
     left.live = right.live
     right.fd = -1

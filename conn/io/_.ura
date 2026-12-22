@@ -1,14 +1,9 @@
-fn appendBytes(dst String, src String) String:
-    out String = dst
-    for i in Range::new(0, src.size):
-        out.push(src.data[i])
-    return out
-
+// MSG_NOSIGNAL: a server that hangs up gives an error, not a SIGPIPE
 fn sendAll(text String) Status:
     sent i32 = 0
     while sent < text.size:
-        rest String = text.substr(sent, text.size - sent)
-        n i64 = cstd::send(self.fd, rest.data, (text.size - sent) as u64, 0)
+        left i32 = text.size - sent
+        n i64 = cstd::send(self.fd, (&text.data[sent]) as char[], left as u64, cstd::MSG_NOSIGNAL)
         if n <= 0:
             return Status::fail("http: send failed\n")
         sent += n as i32
@@ -16,16 +11,15 @@ fn sendAll(text String) Status:
 
 fn recvAll() Promise<String>:
     text String
+    part String
+    part.resize(65536)
     while True:
-        part String
-        part.resize(4096)
-        n i64 = cstd::recv(self.fd, part.data, 4096, 0)
+        n i64 = cstd::recv(self.fd, part.data, 65536 as u64, 0)
         if n < 0:
             return Promise::fail("http: recv failed\n")
         if n == 0:
             break
-        part.resize(n as i32)
-        text = self.appendBytes(text, part)
+        text.appendAt(&part, 0, n as i32)
     return Promise::ok(text)
 
 fn close():
