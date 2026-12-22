@@ -1,4 +1,4 @@
-enum HttpStatus:
+enum Status:
     cont = 100,
     switching = 101,
     ok = 200,

@@ -41,20 +41,20 @@ use "@/http"
 
 app Http
 app.cors(["http://127.0.0.1:4321"])
-app.get("/", req &Request) Response:
-    return Response::ok().html("<h1>hi</h1>")
-app.get("/slots/:id", req &Request) Response:
+app.get("/", req &Http::Request) Http::Response:
+    return Http::Response::ok().html("<h1>hi</h1>")
+app.get("/slots/:id", req &Http::Request) Http::Response:
     id String = req.param("id")
-    return Response::status(HttpStatus::ok).json($"{\"id\":\"{id}\"}")
+    return Http::Response::status(Http::Status::ok).json($"{\"id\":\"{id}\"}")
 app.docGet<Slot>("/slots/:id")
-app.post("/echo", req &Request) Response:
+app.post("/echo", req &Http::Request) Http::Response:
     match req.json():
         case ok(doc):
-            return Response::status(HttpStatus::ok).json(doc)
+            return Http::Response::status(Http::Status::ok).json(doc)
         case fail(_):
-            return Response::status(HttpStatus::badRequest).text("bad json\n")
+            return Http::Response::status(Http::Status::badRequest).text("bad json\n")
         case pending():
-            return Response::status(HttpStatus::internalError).text("pending\n")
+            return Http::Response::status(Http::Status::internalError).text("pending\n")
 match app.listen(8080):
     case fail(e):
         io::err(e.chars())
@@ -66,16 +66,16 @@ match app.listen(8080):
 ```ura
 use "@/http"
 
-tcp Client = Client::tcp("127.0.0.1", 8080)
-unix Client = Client::unix("/var/run/docker.sock")
-custom Client = Client::backend(fd)
+tcp Http::Client = Http::Client::tcp("127.0.0.1", 8080)
+unix Http::Client = Http::Client::unix("/var/run/docker.sock")
+custom Http::Client = Http::Client::backend(fd)
 
 match unix.get("/_ping"):
     case ok(reply):
         io::out(reply.body.chars())
 ```
 
-`Client::backend(fd)` uses a connection you already opened.
+`Http::Client::backend(fd)` uses a connection you already opened.
 
 ## API
 
@@ -92,7 +92,7 @@ match unix.get("/_ping"):
 | `res.header(name)` / `res.header(name, value)` | read or set a response header |
 | `res.hasHeader(name)` | true when that response header is present |
 | `res.cookie(name, value)` / `res.clearCookie(name)` | Set-Cookie; several cookies stay separate |
-| `Response::redirect(url)` | `302` with `Location` |
+| `Http::Response::redirect(url)` | `302` with `Location` |
 | `reply.header(name)` | header from a client response |
 | `newToken()` | session token |
 | `import(path)` | load `KEY=value` lines from that file into the environment |
@@ -102,21 +102,21 @@ match unix.get("/_ping"):
 | `GET /docs/routes` / `GET /docs.json` | route list with input and output shapes |
 | `app.hush()` | skip per-request access logs |
 | `app.listen(port)` | bind, poll idle keep-alive sockets, and serve each ready request on a worker pool; each peer uses a 16MB capped arena and `reset` after every reply |
-| `Client::tcp/unix/backend` | client on that backend |
-| `client.get/post/put/delete/call` | `Promise<Reply>` |
+| `Http::Client::tcp/unix/backend` | client on that backend |
+| `client.get/post/put/delete/call` | `Promise<Http::Reply>` |
 | `reply.status` / `reply.body` | response |
 | `req.json()` / `reply.json()` | `Promise<Json>` |
 | `req.doc()` | JSON object body |
 | `req.need(keys)` | JSON object that has every listed field |
 | `req.scheme()` / `req.secure()` | `https` when `X-Forwarded-Proto` is `https` |
-| `Response::invalid(keys)` | `422` with a FastAPI-style `detail` list |
+| `Http::Response::invalid(keys)` | `422` with a FastAPI-style `detail` list |
 | `res.cookie` / `res.secureCookie` | `HttpOnly` cookies; `secureCookie` also sets `Secure` |
 | `serveUi(req)` | static files from `frontend/out`, with SPA fallback |
 | `deny()` | `401` JSON `sign in first` |
 | `hashPass(pass, salt)` / `newSalt()` | password hash and salt |
-| `Response.json(String)` / `Response.json(Json)` | JSON reply body |
-| `Response::ok()` / `created()` / `badRequest()` / `unauthorized()` / `forbidden()` / `notFound()` / `internalError()` | status, then chain `.json(...)` or `.reply(...)` |
-| `JsonReply::ok()` / `JsonReply::fail(text)` | ok or fail JSON body |
+| `Http::Response.json(String)` / `Http::Response.json(Json)` | JSON reply body |
+| `Http::Response::ok()` / `created()` / `badRequest()` / `unauthorized()` / `forbidden()` / `notFound()` / `internalError()` | status, then chain `.json(...)` or `.reply(...)` |
+| `Http::JsonReply::ok()` / `Http::JsonReply::fail(text)` | ok or fail JSON body |
 | `client.post/put/call` with `String` or `Json` | send that body |
 | `Conn::tcp/unix/backend` | one connection |
 

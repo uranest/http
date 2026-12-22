@@ -7,7 +7,7 @@ fn open() Promise<Conn>:
         case Target::BACKEND:
             return Promise::ok(Conn::backend(self.fd))
 
-fn call(method String, path String, body String) Promise<Reply>:
+fn call(method String, path String, body String) Promise<Http::Reply>:
     conn Conn = match self.open():
                 case fail(e):   return Promise::fail(e)
                 case pending(): return Promise::fail("http: connect pending\n")
@@ -41,11 +41,10 @@ fn call(method String, path String, body String) Promise<Reply>:
                  case pending():
                      conn.close()
                      return Promise::fail("http: recv pending\n")
-                 case ok(got):
-                     got
+                 case ok(got): got
     conn.close()
-    reply Reply
+    reply Http::Reply
     return reply.parse(raw)
 
-fn call(method String, path String, body Json) Promise<Reply>:
+fn call(method String, path String, body Json) Promise<Http::Reply>:
     return self.call(method, path, body.encode())

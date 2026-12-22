@@ -1,13 +1,11 @@
 // uranest/http — HTTP/1.1 client and server.
 //
-//     app Http
-//     app.get("/", req &Request) Response:
-//         return Response::status(HttpStatus::ok).html("<h1>hi</h1>")
+//     app Http = Http::new()
+//     app.get("/", req &Http::Request) Http::Response:
+//         return Http::Response::status(Http::Status::ok).html("<h1>hi</h1>")
 //     app.listen(8080)
-//     GET /docs is Swagger UI. GET /openapi.json is OpenAPI 3.
-//     app.fallback(serveUi)
 //
-//     client Client = Client::unix("/var/run/docker.sock")
+//     client Http::Client = Http::Client::unix("/var/run/docker.sock")
 //     match client.get("/_ping"):
 //         case ok(reply): io::out(reply.body.chars())
 
@@ -16,11 +14,58 @@ use "@/cstd"
 use "@/json"
 
 use "./header"
-use "./response"
-use "./request"
 use "./session"
 use "./conn"
-use "./client"
+
+mod Http:
+    use "./response"
+    use "./request"
+    use "./client"
+
 use "./server"
 use "./env"
 use "./ui"
+
+operator = (left &Http::Request, right &Http::Request):
+    left.method = right.method
+    left.path = right.path
+    left.version = right.version
+    left.body = right.body
+    left.socket = right.socket
+    left.headers = right.headers
+    left.params = right.params
+    left.args = right.args
+
+operator = (left &Http::Response, right &Http::Response):
+    left.status = right.status
+    left.mime = right.mime
+    left.data = right.data
+    left.headers = right.headers
+    left.cookies = right.cookies
+    left.keep = right.keep
+    left.omit = right.omit
+
+operator = (left &Http::Reply, right &Http::Reply):
+    left.status = right.status
+    left.body = right.body
+    left.headers = right.headers
+
+operator = (left &Http::Client, right &Http::Client):
+    left.kind = right.kind
+    left.host = right.host
+    left.port = right.port
+    left.path = right.path
+    left.fd = right.fd
+
+operator $ (value &Http::Mime) String:
+    match value:
+        case Http::Mime::html: return "text/html; charset=utf-8"
+        case Http::Mime::json: return "application/json; charset=utf-8"
+        case Http::Mime::text: return "text/plain; charset=utf-8"
+        case Http::Mime::js:   return "application/javascript; charset=utf-8"
+        case Http::Mime::css:  return "text/css; charset=utf-8"
+        case Http::Mime::svg:  return "image/svg+xml; charset=utf-8"
+        case Http::Mime::jpeg: return "image/jpeg"
+        case Http::Mime::png:  return "image/png"
+        case Http::Mime::webp: return "image/webp"
+        case Http::Mime::ico:  return "image/x-icon"

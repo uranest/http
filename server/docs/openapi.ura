@@ -26,19 +26,19 @@ fn pathKeys(path String) Array<String>:
 
 fn schemaOf(node Json) Json:
     shape Json = Json::object()
-    if node.kind == JsonKind::NIL:
+    if node.kind == Json::JsonKind::NIL:
         shape.put("nullable", Json::flag(True))
         return shape
-    if node.kind == JsonKind::FLAG:
+    if node.kind == Json::JsonKind::FLAG:
         shape.put("type", Json::text("boolean"))
         return shape
-    if node.kind == JsonKind::NUM:
+    if node.kind == Json::JsonKind::NUM:
         shape.put("type", Json::text("integer"))
         return shape
-    if node.kind == JsonKind::TEXT:
+    if node.kind == Json::JsonKind::TEXT:
         shape.put("type", Json::text("string"))
         return shape
-    if node.kind == JsonKind::LIST:
+    if node.kind == Json::JsonKind::LIST:
         shape.put("type", Json::text("array"))
         if node.list.size > 0:
             shape.put("items", self.schemaOf(node.list[0]))
@@ -62,7 +62,7 @@ fn schemaOf(node Json) Json:
 fn mediaJson(sample Json) Json:
     media Json = Json::object()
     media.put("schema", self.schemaOf(sample))
-    if sample.kind != JsonKind::NIL:
+    if sample.kind != Json::JsonKind::NIL:
         media.put("example", sample)
     wrap Json = Json::object()
     wrap.put("application/json", media)
@@ -114,7 +114,7 @@ fn opDoc(method String, path String) Json:
     op.put("responses", replies)
     return op
 
-fn openApi(req &Request) Json:
+fn openApi(req &Http::Request) Json:
     paths Json = Json::object()
     for i in Range::new(0, self.routes.size):
         route Route

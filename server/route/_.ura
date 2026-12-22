@@ -105,7 +105,7 @@ fn find(method String, path String) i32:
             return i
     return -1
 
-fn bind(method String, path String, req &Request) i32:
+fn bind(method String, path String, req &Http::Request) i32:
     at i32 = self.find(method, path)
     if at >= 0:
         return at

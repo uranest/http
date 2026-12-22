@@ -36,17 +36,17 @@ fn indent(depth i32) String:
     return out
 
 fn pretty(node Json, depth i32) String:
-    if node.kind == JsonKind::NIL:
+    if node.kind == Json::JsonKind::NIL:
         return "null"
-    if node.kind == JsonKind::FLAG:
+    if node.kind == Json::JsonKind::FLAG:
         if node.flag:
             return "true"
         return "false"
-    if node.kind == JsonKind::NUM:
+    if node.kind == Json::JsonKind::NUM:
         return $"{node.num}"
-    if node.kind == JsonKind::TEXT:
+    if node.kind == Json::JsonKind::TEXT:
         return node.quoteText(node.text)
-    if node.kind == JsonKind::LIST:
+    if node.kind == Json::JsonKind::LIST:
         if node.list.size == 0:
             return "[]"
         out String = "[\n"
@@ -215,19 +215,19 @@ fn escape(text String) String:
             out.push(c)
     return out
 
-fn docsReply(req &Request) Response:
+fn docsReply(req &Http::Request) Http::Response:
     path String = self.routePath(req.path)
     if path == "/docs.json":
-        return Response::ok().json(self.docsJson())
+        return Http::Response::ok().json(self.docsJson())
     if path == "/openapi.json":
-        return Response::ok().json(self.openApi(req))
+        return Http::Response::ok().json(self.openApi(req))
     if path == "/redoc":
-        return Response::ok().html(self.redocHtml())
+        return Http::Response::ok().html(self.redocHtml())
     if path == "/docs/routes":
-        return Response::ok().html(self.docsHtml())
-    return Response::ok().html(self.swaggerHtml())
+        return Http::Response::ok().html(self.docsHtml())
+    return Http::Response::ok().html(self.swaggerHtml())
 
-fn wantsDocs(req &Request) bool:
+fn wantsDocs(req &Http::Request) bool:
     if req.method != "GET" and req.method != "HEAD":
         return False
     path String = self.routePath(req.path)

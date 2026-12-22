@@ -15,17 +15,14 @@ fn servePeer(at i32) Status:
     sock Socket
     sock.fd = self.peerMem[at].fd
     raw String = self.takeRequest(&self.peerMem[at])
-    parsed Promise<Request> = Request::parse(raw, sock)
-    req Request = match parsed:
-                  case fail(e):
-                      return Status::fail(e)
-                  case pending():
-                      return Status::fail("http: parse pending\n")
-                  case ok(got):
-                      got
+    parsed Promise<Http::Request> = Http::Request::parse(raw, sock)
+    req Http::Request = match parsed:
+                        case fail(e):   return Status::fail(e)
+                        case pending(): return Status::fail("http: parse pending\n")
+                        case ok(got):   got
 
     closeNow bool = req.wantsClose()
-    res Response = self.handleReq(&req)
+    res Http::Response = self.handleReq(&req)
     if req.method == "HEAD":
         res.omit = True
     res.keep = not closeNow

@@ -18,7 +18,7 @@ fn allowPath(path String) String:
             names.push(route.method)
     return self.joinCors(names)
 
-fn routeHit(req &Request) i32:
+fn routeHit(req &Http::Request) i32:
     at i32 = self.bind(req.method, req.path, req)
     if at >= 0:
         return at
@@ -26,32 +26,32 @@ fn routeHit(req &Request) i32:
         return -1
     return self.bind("GET", req.path, req)
 
-fn handleReq(req &Request) Response:
+fn handleReq(req &Http::Request) Http::Response:
     if req.method == "OPTIONS" and self.allowOrigin.size > 0:
-        pre Response = Response::status(HttpStatus::noContent)
+        pre Http::Response = Http::Response::status(Http::Status::noContent)
         return self.applyCors(req, pre)
 
     at i32 = self.routeHit(req)
     if at < 0 and self.wantsDocs(req):
-        docs Response = self.docsReply(req)
+        docs Http::Response = self.docsReply(req)
         return self.applyCors(req, docs)
     if at < 0:
         allow String = self.allowPath(req.path)
         if allow.size > 0:
-            miss Response = Response::methodNotAllowed().text("method not allowed\n")
+            miss Http::Response = Http::Response::methodNotAllowed().text("method not allowed\n")
             miss = miss.header("Allow", allow)
             return self.applyCors(req, miss)
         if self.hasMiss:
             missH Handler = self.onMiss
-            hit Response = missH(req)
+            hit Http::Response = missH(req)
             return self.applyCors(req, hit)
-        miss Response = Response::status(HttpStatus::notFound).html("not found\n")
+        miss Http::Response = Http::Response::status(Http::Status::notFound).html("not found\n")
         return self.applyCors(req, miss)
     h Handler = self.routes[at].h
-    res Response = h(req)
+    res Http::Response = h(req)
     return self.applyCors(req, res)
 
-fn logHit(req &Request, res &Response):
+fn logHit(req &Http::Request, res &Http::Response):
     if self.quiet:
         return
     line String = $"{req.method} {req.path}"
@@ -64,6 +64,6 @@ fn logHit(req &Request, res &Response):
         return
     io::info(line.chars())
 
-fn reply(req &Request, res &Response) Status:
+fn reply(req &Http::Request, res &Http::Response) Status:
     self.logHit(req, res)
     return req.respond(res)

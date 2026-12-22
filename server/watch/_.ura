@@ -4,10 +4,8 @@ fn poke():
     if self.wakeWrite < 0:
         return
     byte i8[] = match Raw<i8>::alloc(1):
-                case err():
-                    return
-                case ok(p):
-                    p
+                case err(): return
+                case ok(p): p
     byte[0] = 1 as i8
     wrote i64 = cstd::write(self.wakeWrite, byte as char[], 1 as u64)
     Raw<i8>::release(byte)
@@ -18,10 +16,8 @@ fn drainWake():
     if self.wakeRead < 0:
         return
     buf i8[] = match Raw<i8>::alloc(32):
-               case err():
-                   return
-               case ok(p):
-                   p
+               case err(): return
+               case ok(p): p
     while True:
         got i64 = cstd::read(self.wakeRead, buf as char[], 32 as u64)
         if got <= 0:

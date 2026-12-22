@@ -13,10 +13,8 @@ fn armQueue() Status:
     self.peerCap = 4096
     self.peerCount = 0
     self.peerMem = match Raw<Peer>::alloc(self.peerCap):
-                   case err():
-                       return Status::fail("http: out of memory\n")
-                   case ok(p):
-                       p
+                   case err(): return Status::fail("http: out of memory\n")
+                   case ok(p): p
     return Status::ok()
 
 fn startWorkers(n i32) Status:

@@ -16,14 +16,18 @@ fn lastHasDot(path String) bool:
         i -= 1
     return False
 
-fn notFound() Response:
-    return Response::notFound().html("not found\n")
+fn deny() Http::Response:
+    fail Http::JsonReply = Http::JsonReply::fail("sign in first")
+    return Http::Response::unauthorized().reply(&fail)
 
-fn serveUi(req &Request) Response:
+fn notFound() Http::Response:
+    return Http::Response::notFound().html("not found\n")
+
+fn serveUi(req &Http::Request) Http::Response:
     path String = req.route()
     if isApi(path):
-        fail JsonReply = JsonReply::fail("not found")
-        return Response::notFound().reply(&fail)
+        fail Http::JsonReply = Http::JsonReply::fail("not found")
+        return Http::Response::notFound().reply(&fail)
     if hasDotDot(path):
         return notFound()
 
@@ -33,12 +37,12 @@ fn serveUi(req &Request) Response:
     filePath String = $"frontend/out{rel}"
 
     if fs::isFile(filePath):
-        return Response::ok().file(filePath)
+        return Http::Response::ok().file(filePath)
     if fs::isDir(filePath):
         indexPath String = $"{filePath}/index.html"
         if fs::isFile(indexPath):
-            return Response::ok().file(indexPath)
+            return Http::Response::ok().file(indexPath)
 
     if lastHasDot(path):
         return notFound()
-    return Response::ok().file("frontend/out/index.html")
+    return Http::Response::ok().file("frontend/out/index.html")

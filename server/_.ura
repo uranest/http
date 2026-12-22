@@ -1,6 +1,6 @@
 use "./peer"
 
-type Handler = fn(&Request) Response
+type Handler = fn(&Http::Request) Http::Response
 
 struct Route:
     method String
@@ -38,6 +38,10 @@ struct Http:
     quiet bool
     wakeRead i32
     wakeWrite i32
+
+    pub fn new() Http:
+        app Http
+        return app
 
     fn readyFd():
         self.wakeRead = -1
@@ -78,7 +82,7 @@ struct Http:
             out = out + item
         return out
 
-    fn corsOrigin(req &Request) String:
+    fn corsOrigin(req &Http::Request) String:
         star String = "*"
         for i in Range::new(0, self.allowOrigin.size):
             if self.allowOrigin[i] == star:
@@ -94,13 +98,13 @@ struct Http:
         empty String
         return empty
 
-    fn applyCors(req &Request, res Response) Response:
+    fn applyCors(req &Http::Request, res Http::Response) Http::Response:
         if self.allowOrigin.size == 0:
             return res
         allow String = self.corsOrigin(req)
         methods String = self.joinCors(self.allowMethods)
         headers String = self.joinCors(self.allowHeaders)
-        out Response = res
+        out Http::Response = res
         out = out.header("Access-Control-Allow-Origin", allow)
         out = out.header("Access-Control-Allow-Methods", methods)
         out = out.header("Access-Control-Allow-Headers", headers)

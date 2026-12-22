@@ -1,45 +1,43 @@
-fn html(body Html) Response:
+fn html(body Html) Http::Response:
     self.mime = Mime::html
     self.data = body
     return self
 
-fn json(body String) Response:
+fn json(body String) Http::Response:
     self.mime = Mime::json
     self.data = body
     return self
 
-fn json(node Json) Response:
+fn json(node Json) Http::Response:
     return self.json(node.encode())
 
-fn reply(body &JsonReply) Response:
+fn reply(body &Http::JsonReply) Http::Response:
     return self.json(jsonReply(body))
 
-fn text(body String) Response:
+fn text(body String) Http::Response:
     self.mime = Mime::text
     self.data = body
     return self
 
-fn file(path String) Response:
+fn file(path String) Http::Response:
     file File = match File::open(path):
                 case fail(_):
-                    return Response::status(HttpStatus::notFound)
+                    return Http::Response::status(Http::Status::notFound)
                         .html("not found\n")
                 case pending():
-                    return Response::status(
-                        HttpStatus::internalError
+                    return Http::Response::status(
+                        Http::Status::internalError
                     ).html("pending\n")
-                case ok(got):
-                    got
+                case ok(got): got
     body String = match file.readfull():
                   case fail(_):
-                      return Response::status(HttpStatus::notFound)
+                      return Http::Response::status(Http::Status::notFound)
                           .html("not found\n")
                   case pending():
-                      return Response::status(
-                          HttpStatus::internalError
+                      return Http::Response::status(
+                          Http::Status::internalError
                       ).html("pending\n")
-                  case ok(text):
-                      text
-    res Response = Response::status(HttpStatus::ok).text(body)
+                  case ok(text): text
+    res Http::Response = Http::Response::status(Http::Status::ok).text(body)
     res.mime = mimeOf(path)
     return res

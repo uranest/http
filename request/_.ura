@@ -49,12 +49,3 @@ struct Request:
             return True
         return False
 
-operator = (left &Request, right &Request):
-    left.method = right.method
-    left.path = right.path
-    left.version = right.version
-    left.body = right.body
-    left.socket = right.socket
-    left.headers = right.headers
-    left.params = right.params
-    left.args = right.args

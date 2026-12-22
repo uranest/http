@@ -1,14 +1,14 @@
-fn cookie(name String, value String) Response:
+fn cookie(name String, value String) Http::Response:
     line String = $"{name}={value}; Path=/; HttpOnly; SameSite=Lax"
     self.cookies.push(line)
     return self
 
-fn clearCookie(name String) Response:
+fn clearCookie(name String) Http::Response:
     line String = $"{name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
     self.cookies.push(line)
     return self
 
-fn secureCookie(name String, value String) Response:
+fn secureCookie(name String, value String) Http::Response:
     line String = $"{name}={value}; Path=/; HttpOnly; Secure; SameSite=Lax"
     self.cookies.push(line)
     return self

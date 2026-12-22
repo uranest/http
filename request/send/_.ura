@@ -3,24 +3,18 @@ fn json() Promise<Json>:
 
 fn doc() Promise<Json>:
     got Json = match self.json():
-               case fail(e):
-                   return Promise::fail(e)
-               case pending():
-                   return Promise::pending()
-               case ok(node):
-                   node
-    if got.kind != JsonKind::MAP:
+               case fail(e):   return Promise::fail(e)
+               case pending(): return Promise::pending()
+               case ok(node):  node
+    if got.kind != Json::JsonKind::MAP:
         return Promise::fail("http: input wants an object\n")
     return Promise::ok(got)
 
 fn need(keys Array<String>) Promise<Json>:
     doc Json = match self.doc():
-               case fail(e):
-                   return Promise::fail(e)
-               case pending():
-                   return Promise::pending()
-               case ok(got):
-                   got
+               case fail(e):   return Promise::fail(e)
+               case pending(): return Promise::pending()
+               case ok(got):   got
     gone Array<String> = doc.miss(keys)
     if gone.size > 0:
         return Promise::fail("http: missing field\n")
@@ -36,7 +30,7 @@ fn scheme() String:
 fn secure() bool:
     return self.scheme() == "https"
 
-fn respond(res &Response) Status:
+fn respond(res &Http::Response) Status:
     wire String = res.bytes()
     match self.socket.sendAll(wire):
         case fail(e):

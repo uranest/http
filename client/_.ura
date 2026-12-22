@@ -1,5 +1,5 @@
 struct Reply:
-    status HttpStatus
+    status Http::Status
     body String
     headers Map<String, String>
 
@@ -49,34 +49,23 @@ struct Client:
 
     use "./call"
 
-    fn get(path String) Promise<Reply>:
+    fn get(path String) Promise<Http::Reply>:
         empty String
         return self.call("GET", path, empty)
 
-    fn post(path String, body String) Promise<Reply>:
+    fn post(path String, body String) Promise<Http::Reply>:
         return self.call("POST", path, body)
 
-    fn post(path String, body Json) Promise<Reply>:
+    fn post(path String, body Json) Promise<Http::Reply>:
         return self.call("POST", path, body)
 
-    fn put(path String, body String) Promise<Reply>:
+    fn put(path String, body String) Promise<Http::Reply>:
         return self.call("PUT", path, body)
 
-    fn put(path String, body Json) Promise<Reply>:
+    fn put(path String, body Json) Promise<Http::Reply>:
         return self.call("PUT", path, body)
 
-    fn delete(path String) Promise<Reply>:
+    fn delete(path String) Promise<Http::Reply>:
         empty String
         return self.call("DELETE", path, empty)
 
-operator = (left &Reply, right &Reply):
-    left.status = right.status
-    left.body = right.body
-    left.headers = right.headers
-
-operator = (left &Client, right &Client):
-    left.kind = right.kind
-    left.host = right.host
-    left.port = right.port
-    left.path = right.path
-    left.fd = right.fd

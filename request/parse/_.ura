@@ -1,4 +1,4 @@
-pub fn parse(raw String, socket Socket) Promise<Request>:
+pub fn parse(raw String, socket Socket) Promise<Http::Request>:
     end i32 = raw.find("\r\n")
     if end < 0:
         return Promise::fail("http: bad request line\n")
