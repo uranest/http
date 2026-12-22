@@ -6,3 +6,4 @@ main
 *.ucg
 *.ast
 .DS_Store
+.cursor/
