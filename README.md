@@ -13,6 +13,14 @@
   <img src="https://img.shields.io/badge/deps-core%20json-555" alt="deps core json">
 </p>
 
+<p align="center">
+  <video src="assets/demo.mp4" width="720" autoplay muted loop playsinline>
+    <a href="assets/demo.mp4"><img src="assets/demo.png" width="720" alt="a tasks backend built with ura init --backend, served and called in under a minute"></a>
+  </video>
+</p>
+
+<p align="center"><sub>A tasks backend in under a minute: <code>ura init --backend</code>, a module with routes and a SQLite table, then a client calling it.</sub></p>
+
 ---
 
 ## Env
