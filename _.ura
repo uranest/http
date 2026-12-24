@@ -1,8 +1,10 @@
 // uranest/http — HTTP/1.1 client and server.
 //
 //     app Http = Http::new()
-//     app.get("/", req &Http::Request) Http::Response:
-//         return Http::Response::ok().html("<h1>hi</h1>")
+//     type Req = Http::Request
+//     type Res = Http::Response
+//     app.get("/", req &Req) Res:
+//         return Res::ok().html("<h1>hi</h1>")
 //     app.listen(8080)
 //
 //     client Http::Client = Http::Client::unix("/var/run/docker.sock")

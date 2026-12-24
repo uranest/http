@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.0.1-2F74E8" alt="version 0.0.1">
+  <img src="https://img.shields.io/badge/version-0.0.2-2F74E8" alt="version 0.0.2">
   <img src="https://img.shields.io/badge/deps-core%20json-555" alt="deps core json">
 </p>
 
@@ -33,35 +33,41 @@ ura install http
 use "@/core"
 use "@/http"
 
-fn main():
-    app Http = Http::new()
+type Req = Http::Request
+type Res = Http::Response
 
-    app.get("/", req &Http::Request) Http::Response:
-        return Http::Response::ok().html("<h1>notes</h1>")
+app Http = Http::new()
 
-    app.get("/health", req &Http::Request) Http::Response:
-        return Http::Response::ok().json()
+app.get("/", req &Req) Res:
+    return Res::ok().html("<h1>notes</h1>")
 
-    app.get("/notes/:id", req &Http::Request) Http::Response:
-        id String = req.param("id")
-        return Http::Response::ok().text($"note {id}\n")
+app.get("/health", req &Req) Res:
+    return Res::ok().json()
 
-    match app.listen(8080):
-        case fail(why): io::err(why.chars())
-        case pending(): io::err("listen pending\n")
+app.get("/notes/:id", req &Req) Res:
+    id String = req.param("id")
+    return Res::ok().text($"note {id}\n")
+
+match app.listen(8080):
+    case fail(why):
+        io::err(why.chars())
+    case pending():
+        io::err("listen pending\n")
 ```
 
 `app.listen(8080)` serves until the process stops.
+
+Write `type Req = Http::Request` and `type Res = Http::Response` in your own file. Handlers can then use `Req` and `Res`, and the route lines stay short. The library keeps the full names.
 
 ## Replies
 
 | Call | Body |
 |---|---|
-| `Http::Response::ok().json()` | `{"ok":true}` |
-| `Http::Response::created().json(doc)` | the JSON value |
-| `Http::Response::notFound().json("no route")` | `{"error":"no route"}` |
-| `Http::Response::ok().text("hi")` | plain text |
-| `Http::Response::ok().html("<h1>hi</h1>")` | HTML |
+| `Res::ok().json()` | `{"ok":true}` |
+| `Res::created().json(doc)` | the JSON value |
+| `Res::notFound().json("no route")` | `{"error":"no route"}` |
+| `Res::ok().text("hi")` | plain text |
+| `Res::ok().html("<h1>hi</h1>")` | HTML |
 
 A status of `400` or above turns `json("…")` into an error object. A success status writes that string as the JSON body.
 
@@ -71,13 +77,15 @@ A status of `400` or above turns `json("…")` into an error object. A success s
 use "@/core"
 use "@/http"
 
-fn main():
-    client Http::Client = Http::Client::tcp("127.0.0.1", 8080)
+client Http::Client = Http::Client::tcp("127.0.0.1", 8080)
 
-    match client.get("/health"):
-        case fail(why):   io::err(why.chars())
-        case pending():   io::err("pending\n")
-        case ok(reply):   io::out(reply.body.chars())
+match client.get("/health"):
+    case fail(why):
+        io::err(why.chars())
+    case pending():
+        io::err("pending\n")
+    case ok(reply):
+        io::out(reply.body.chars())
 ```
 
 Unix sockets use `Http::Client::unix("/var/run/docker.sock")`.
