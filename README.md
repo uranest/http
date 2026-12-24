@@ -53,7 +53,7 @@ match app.listen(8080):
     case ok():
 ```
 
-`app.listen(8080)` serves until the process stops.
+`app.listen(8080)` serves until the process stops. The listen line and each request use `@/term`.
 
 Write `type Req = Http::Request` and `type Res = Http::Response` in your own file. Handlers can then use `Req` and `Res`, and the route lines stay short. The library keeps the full names.
 

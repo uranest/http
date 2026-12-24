@@ -42,7 +42,7 @@ fn listen(port i32) Status:
             self.close()
             return Status::fail("http: workers pending\n")
 
-    io::info($"http://127.0.0.1:{port}")
+    term::ok($"listen  http://127.0.0.1:{port}")
     self.watchLoop()
     return Status::ok()
 
