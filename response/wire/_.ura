@@ -15,6 +15,7 @@ fn reason() String:
         case Http::Status::conflict:         return "Conflict"
         case Http::Status::tooLarge:         return "Content Too Large"
         case Http::Status::unprocessable:    return "Unprocessable Entity"
+        case Http::Status::locked:           return "Locked"
         case Http::Status::headersTooLarge:  return "Request Header Fields Too Large"
         case Http::Status::internalError:    return "Internal Server Error"
         case Http::Status::notImplemented:   return "Not Implemented"

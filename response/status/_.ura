@@ -16,6 +16,7 @@ enum Status:
     conflict = 409,
     tooLarge = 413,
     unprocessable = 422,
+    locked = 423,
     headersTooLarge = 431,
     internalError = 500,
     notImplemented = 501,

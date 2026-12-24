@@ -43,6 +43,9 @@ struct Response:
     pub fn unprocessable() Response:
         return Response::status(Http::Status::unprocessable)
 
+    pub fn locked() Response:
+        return Response::status(Http::Status::locked)
+
     pub fn methodNotAllowed() Response:
         return Response::status(Http::Status::methodNotAllowed)
 
