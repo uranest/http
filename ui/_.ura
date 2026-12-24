@@ -17,8 +17,7 @@ fn lastHasDot(path String) bool:
     return False
 
 fn deny() Http::Response:
-    fail Http::JsonReply = Http::JsonReply::fail("sign in first")
-    return Http::Response::unauthorized().reply(&fail)
+    return Http::Response::unauthorized().json("sign in first")
 
 fn notFound() Http::Response:
     return Http::Response::notFound().html("not found\n")
@@ -26,8 +25,7 @@ fn notFound() Http::Response:
 fn serveUi(req &Http::Request) Http::Response:
     path String = req.route()
     if isApi(path):
-        fail Http::JsonReply = Http::JsonReply::fail("not found")
-        return Http::Response::notFound().reply(&fail)
+        return Http::Response::notFound().json("not found")
     if hasDotDot(path):
         return notFound()
 

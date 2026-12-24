@@ -3,16 +3,31 @@ fn html(body Html) Http::Response:
     self.data = body
     return self
 
-fn json(body String) Http::Response:
+fn writeJson(body String) Http::Response:
     self.mime = Mime::json
     self.data = body
     return self
 
+fn json() Http::Response:
+    reply Http::JsonReply = Http::JsonReply::ok()
+    if (self.status as i32) >= 400:
+        reply = Http::JsonReply::fail("")
+    return self.writeJson(jsonReply(&reply).encode())
+
+fn json(body String) Http::Response:
+    if (self.status as i32) >= 400:
+        reply Http::JsonReply = Http::JsonReply::fail(body)
+        return self.writeJson(jsonReply(&reply).encode())
+    return self.writeJson(body)
+
 fn json(node Json) Http::Response:
-    return self.json(node.encode())
+    return self.writeJson(node.encode())
+
+fn json(body Http::JsonReply) Http::Response:
+    return self.writeJson(jsonReply(&body).encode())
 
 fn reply(body &Http::JsonReply) Http::Response:
-    return self.json(jsonReply(body))
+    return self.writeJson(jsonReply(body).encode())
 
 fn text(body String) Http::Response:
     self.mime = Mime::text

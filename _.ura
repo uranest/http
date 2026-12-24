@@ -2,7 +2,7 @@
 //
 //     app Http = Http::new()
 //     app.get("/", req &Http::Request) Http::Response:
-//         return Http::Response::status(Http::Status::ok).html("<h1>hi</h1>")
+//         return Http::Response::ok().html("<h1>hi</h1>")
 //     app.listen(8080)
 //
 //     client Http::Client = Http::Client::unix("/var/run/docker.sock")
