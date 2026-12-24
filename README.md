@@ -49,10 +49,8 @@ app.get("/notes/:id", req &Req) Res:
     return Res::ok().text($"note {id}\n")
 
 match app.listen(8080):
-    case fail(why):
-        io::err(why.chars())
-    case pending():
-        io::err("listen pending\n")
+    case fail(why): io::fatal(why)
+    case ok():
 ```
 
 `app.listen(8080)` serves until the process stops.
