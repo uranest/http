@@ -1,0 +1,184 @@
+fn b64Value(c char) i32:
+    if c >= 'A' and c <= 'Z':
+        return (c as i32) - ('A' as i32)
+    if c >= 'a' and c <= 'z':
+        return (c as i32) - ('a' as i32) + 26
+    if c >= '0' and c <= '9':
+        return (c as i32) - ('0' as i32) + 52
+    if c == '+' or c == '-':
+        return 62
+    if c == '/' or c == '_':
+        return 63
+    return -1
+
+fn b64Encode(raw String) String:
+    alphabet String = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    out String
+    i i32 = 0
+    while i < raw.size:
+        a i32 = (raw.data[i] as u8) as i32
+        b i32 = 0
+        c i32 = 0
+        have i32 = 1
+        if i + 1 < raw.size:
+            b = (raw.data[i + 1] as u8) as i32
+            have = 2
+        if i + 2 < raw.size:
+            c = (raw.data[i + 2] as u8) as i32
+            have = 3
+        triple i32 = (a << 16) | (b << 8) | c
+        out.push(alphabet.data[(triple >> 18) & 63])
+        out.push(alphabet.data[(triple >> 12) & 63])
+        if have > 1:
+            out.push(alphabet.data[(triple >> 6) & 63])
+        else:
+            out.push('=')
+        if have > 2:
+            out.push(alphabet.data[triple & 63])
+        else:
+            out.push('=')
+        i += 3
+    return out
+
+fn b64Decode(text String) Promise<String>:
+    clean String
+    for i in Range::new(0, text.size):
+        c char = text.data[i]
+        if c == '=' or c == '\n' or c == '\r':
+            continue
+        if crypt::b64Value(c) < 0:
+            return Promise::fail("crypt: bad base64\n")
+        if c == '-':
+            clean.push('+')
+        elif c == '_':
+            clean.push('/')
+        else:
+            clean.push(c)
+    out String
+    i i32 = 0
+    while i < clean.size:
+        left i32 = clean.size - i
+        if left == 1:
+            return Promise::fail("crypt: bad base64\n")
+        a i32 = crypt::b64Value(clean.data[i])
+        b i32 = crypt::b64Value(clean.data[i + 1])
+        c i32 = 0
+        d i32 = 0
+        if left > 2:
+            c = crypt::b64Value(clean.data[i + 2])
+        if left > 3:
+            d = crypt::b64Value(clean.data[i + 3])
+        triple i32 = (a << 18) | (b << 12) | (c << 6) | d
+        out.push(((triple >> 16) & 255) as char)
+        if left > 2:
+            out.push(((triple >> 8) & 255) as char)
+        if left > 3:
+            out.push((triple & 255) as char)
+        i += 4
+    return Promise::ok(out)
+
+fn putStamp(out &String, stamp i64):
+    shift i32 = 56
+    while shift >= 0:
+        out.push(((stamp >> shift) & 255) as char)
+        shift -= 8
+
+fn aesSeal(key String, iv String, plain String) Promise<String>:
+    ctx i8[] = aes::EVP_CIPHER_CTX_new()
+    if ctx == []:
+        return Promise::fail("crypt: aes context failed\n")
+    if aes::EVP_EncryptInit_ex(ctx, aes::EVP_aes_128_cbc(), [], key.data as i8[], iv.data as i8[]) != 1:
+        aes::EVP_CIPHER_CTX_free(ctx)
+        return Promise::fail("crypt: aes encrypt failed\n")
+    buf Array<char>
+    buf.resize(plain.size + 32)
+    n i32 = 0
+    if aes::EVP_EncryptUpdate(ctx, buf.data as i8[], &n, plain.data as i8[], plain.size) != 1:
+        aes::EVP_CIPHER_CTX_free(ctx)
+        return Promise::fail("crypt: aes encrypt failed\n")
+    out String
+    out.appendBytes(buf.data as i8[], n)
+    tail i32 = 0
+    if aes::EVP_EncryptFinal_ex(ctx, buf.data as i8[], &tail) != 1:
+        aes::EVP_CIPHER_CTX_free(ctx)
+        return Promise::fail("crypt: aes encrypt failed\n")
+    out.appendBytes(buf.data as i8[], tail)
+    aes::EVP_CIPHER_CTX_free(ctx)
+    return Promise::ok(out)
+
+fn aesOpen(key String, iv String, cipher String) Promise<String>:
+    ctx i8[] = aes::EVP_CIPHER_CTX_new()
+    if ctx == []:
+        return Promise::fail("crypt: aes context failed\n")
+    if aes::EVP_DecryptInit_ex(ctx, aes::EVP_aes_128_cbc(), [], key.data as i8[], iv.data as i8[]) != 1:
+        aes::EVP_CIPHER_CTX_free(ctx)
+        return Promise::fail("crypt: aes decrypt failed\n")
+    buf Array<char>
+    buf.resize(cipher.size + 32)
+    n i32 = 0
+    if aes::EVP_DecryptUpdate(ctx, buf.data as i8[], &n, cipher.data as i8[], cipher.size) != 1:
+        aes::EVP_CIPHER_CTX_free(ctx)
+        return Promise::fail("crypt: aes decrypt failed\n")
+    out String
+    out.appendBytes(buf.data as i8[], n)
+    tail i32 = 0
+    if aes::EVP_DecryptFinal_ex(ctx, buf.data as i8[], &tail) != 1:
+        aes::EVP_CIPHER_CTX_free(ctx)
+        return Promise::fail("crypt: bad fernet token\n")
+    out.appendBytes(buf.data as i8[], tail)
+    aes::EVP_CIPHER_CTX_free(ctx)
+    return Promise::ok(out)
+
+fn fernetKey() String:
+    return crypt::b64Encode(crypt::mustRandom(32))
+
+fn fernetSeal(key String, plain String) Promise<String>:
+    raw String = match crypt::b64Decode(key):
+                 case fail(e):   return Promise::fail(e)
+                 case pending(): return Promise::fail("crypt: fernet pending\n")
+                 case ok(got):   got
+    if raw.size != 32:
+        return Promise::fail("crypt: fernet key must be 32 bytes\n")
+    sign String = raw.substr(0, 16)
+    secret String = raw.substr(16, 16)
+    iv String = crypt::mustRandom(16)
+    cipher String = match crypt::aesSeal(secret, iv, plain):
+                    case fail(e):   return Promise::fail(e)
+                    case pending(): return Promise::fail("crypt: fernet pending\n")
+                    case ok(got):   got
+    stamp i64 = 0
+    cstd::time(&stamp)
+    body String
+    body.push(128 as char)
+    crypt::putStamp(&body, stamp)
+    body.append(&iv)
+    body.append(&cipher)
+    mac String = crypt::hmac(sign, body)
+    body.append(&mac)
+    return Promise::ok(crypt::b64Encode(body))
+
+fn fernetOpen(key String, token String) Promise<String>:
+    raw String = match crypt::b64Decode(key):
+                 case fail(e):   return Promise::fail(e)
+                 case pending(): return Promise::fail("crypt: fernet pending\n")
+                 case ok(got):   got
+    if raw.size != 32:
+        return Promise::fail("crypt: fernet key must be 32 bytes\n")
+    body String = match crypt::b64Decode(token):
+                  case fail(e):   return Promise::fail(e)
+                  case pending(): return Promise::fail("crypt: fernet pending\n")
+                  case ok(got):   got
+    if body.size < 57 or body.data[0] != (128 as char):
+        return Promise::fail("crypt: bad fernet token\n")
+    sign String = raw.substr(0, 16)
+    secret String = raw.substr(16, 16)
+    signed String = body.substr(0, body.size - 32)
+    mac String = body.substr(body.size - 32, 32)
+    want String = crypt::hmac(sign, signed)
+    if not crypt::same(mac, want):
+        return Promise::fail("crypt: bad fernet token\n")
+    iv String = body.substr(9, 16)
+    cipher String = body.substr(25, body.size - 57)
+    if cipher.size == 0 or cipher.size % 16 != 0:
+        return Promise::fail("crypt: bad fernet token\n")
+    return crypt::aesOpen(secret, iv, cipher)

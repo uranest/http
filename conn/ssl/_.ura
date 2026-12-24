@@ -1,0 +1,25 @@
+// OpenSSL 3 client TLS. Prototypes keep the C names, so the package
+// builds without the libssl headers.
+
+link "ssl"
+link "crypto"
+
+mod ssl:
+    SSL_VERIFY_NONE i32 = 0
+    SSL_VERIFY_PEER i32 = 1
+    SSL_CTRL_SET_TLSEXT_HOSTNAME i32 = 55
+
+    proto TLS_client_method() i8[]
+    proto SSL_CTX_new(method i8[]) i8[]
+    proto SSL_CTX_free(ctx i8[]) void
+    proto SSL_CTX_set_verify(ctx i8[], mode i32, cb i8[]) void
+    proto SSL_CTX_set_default_verify_paths(ctx i8[]) i32
+    proto SSL_new(ctx i8[]) i8[]
+    proto SSL_free(ssl i8[]) void
+    proto SSL_set_fd(ssl i8[], fd i32) i32
+    proto SSL_ctrl(ssl i8[], cmd i32, larg i64, parg i8[]) i64
+    proto SSL_set1_host(ssl i8[], host char[]) i32
+    proto SSL_connect(ssl i8[]) i32
+    proto SSL_read(ssl i8[], buf char[], n i32) i32
+    proto SSL_write(ssl i8[], buf char[], n i32) i32
+    proto SSL_shutdown(ssl i8[]) i32

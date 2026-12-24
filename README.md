@@ -11,6 +11,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/version-0.0.2-2F74E8" alt="version 0.0.2">
   <img src="https://img.shields.io/badge/deps-core%20json-555" alt="deps core json">
+  <img src="https://img.shields.io/badge/links-ssl%20crypto%20crypt-555" alt="links ssl crypto crypt">
 </p>
 
 <p align="center">
@@ -88,6 +89,8 @@ match client.get("/health"):
 
 Unix sockets use `Http::Client::unix("/var/run/docker.sock")`.
 
+HTTPS uses `Http::Client::tls("example.com", 443)`. The client sends the real Host, keeps cookies, and follows redirects. `client.follow(False)` stops that. `client.header(name, value)` adds a request header. `client.download(path, dest)` writes the body to a file as it arrives. `client.insecure()` skips certificate checks, for a local test only.
+
 ## Routes
 
 | Call | What it does |
@@ -96,15 +99,29 @@ Unix sockets use `Http::Client::unix("/var/run/docker.sock")`.
 | `req.param("id")` / `req.query("q")` | read a path slot or a query value |
 | `urlEncode(text)` / `urlDecode(text)` | percent-encode or decode one query value |
 | `req.doc()` | read a JSON object body |
+| `req.parts()` / `req.part(name)` | read a multipart upload |
 | `app.cors(origins)` | allow those browser origins |
 | `app.mount(router)` | attach another router |
 | `GET /docs` | Swagger UI for the routes you registered |
 
 ## Also there
 
-Cookies, sessions, password hashes, static files, and request limits are in the library. `import(".env")` loads `KEY=value` lines when you call it. The server does not read `.env` on its own.
+Cookies, sessions, password hashes, multipart uploads, static files, and request limits are in the library. `crypt::hashBcrypt(pass)` writes a `$2b$` hash, and `crypt::checkBcrypt(pass, stored)` reads one. `crypt::fernetSeal(key, plain)` and `crypt::fernetOpen(key, token)` keep a saved secret readable. The default body limit is 32 MiB. `import(".env")` loads `KEY=value` lines when you call it. The server does not read `.env` on its own.
 
-There is no TLS. Put the server behind a proxy that terminates TLS, and pass that proxy to `app.trust`.
+The client can speak HTTPS. The server still has no TLS. Put the server behind a proxy that terminates TLS, and pass that proxy to `app.trust`.
+
+## Native library
+
+HTTPS and Fernet use OpenSSL: `libssl` and `libcrypto`. bcrypt uses `libcrypt`.
+
+```
+make          # install libssl, libcrypto, and libcrypt if they are missing
+make check    # report os, arch, and whether those libraries are present
+```
+
+`ura install` installs the Ura package. The C libraries are installed by `make` in that package folder. If a C library is missing, run `make -C` followed by that folder path.
+
+`make` writes the shared libraries into `./native`. Point `URA_LIBC` at that folder when they are not on the system path.
 
 ## Tests
 

@@ -1,0 +1,12 @@
+link "crypto"
+
+mod aes:
+    proto EVP_CIPHER_CTX_new() i8[]
+    proto EVP_CIPHER_CTX_free(ctx i8[]) void
+    proto EVP_aes_128_cbc() i8[]
+    proto EVP_EncryptInit_ex(ctx i8[], cipher i8[], engine i8[], key i8[], iv i8[]) i32
+    proto EVP_EncryptUpdate(ctx i8[], out i8[], outlen &i32, inn i8[], inlen i32) i32
+    proto EVP_EncryptFinal_ex(ctx i8[], out i8[], outlen &i32) i32
+    proto EVP_DecryptInit_ex(ctx i8[], cipher i8[], engine i8[], key i8[], iv i8[]) i32
+    proto EVP_DecryptUpdate(ctx i8[], out i8[], outlen &i32, inn i8[], inlen i32) i32
+    proto EVP_DecryptFinal_ex(ctx i8[], out i8[], outlen &i32) i32

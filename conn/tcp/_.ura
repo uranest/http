@@ -1,5 +1,31 @@
+pub fn resolve(host String, port i32) Promise<Address>:
+    match Address::new(host, port):
+        case ok(got):
+            return Promise::ok(got)
+        case pending():
+            return Promise::fail("http: address pending\n")
+        case fail(_):
+
+    hints cstd::addrinfo
+    hints.ai_family = cstd::AF_INET
+    hints.ai_socktype = cstd::SOCK_STREAM
+    found i8[]
+    service String = $"{port}"
+    code i32 = cstd::getaddrinfo(host.chars(), service.chars(), &hints, &found)
+    if code != 0 or found == []:
+        return Promise::fail($"http: cannot resolve {host}\n")
+    info &cstd::addrinfo = found as &cstd::addrinfo
+    if info.ai_addr == []:
+        cstd::freeaddrinfo(found)
+        return Promise::fail($"http: cannot resolve {host}\n")
+    raw &cstd::sockaddr_in = info.ai_addr as &cstd::sockaddr_in
+    address Address
+    address.raw = raw
+    cstd::freeaddrinfo(found)
+    return Promise::ok(address)
+
 pub fn tcp(host String, port i32) Promise<Conn>:
-    addr Address = match Address::new(host, port):
+    addr Address = match Conn::resolve(host, port):
                    case fail(e):   return Promise::fail(e)
                    case pending(): return Promise::fail("http: address pending\n")
                    case ok(got):   got
@@ -21,5 +47,7 @@ pub fn tcp(host String, port i32) Promise<Conn>:
     sock.quietPipe()
     conn Conn
     conn.fd = sock.fd
+    conn.ssl = []
+    conn.ctx = []
     sock.fd = -1
     return Promise::ok(conn)

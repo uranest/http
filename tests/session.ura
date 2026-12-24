@@ -57,3 +57,53 @@ fn sessionChecks():
     test::check("old hash still logs in", checkPass("hunter22", old))
     test::check("old hash wrong password", not checkPass("hunter2", old))
     test::check("old hash is old", passIsOld(old))
+
+    test::group("bcrypt")
+    match crypt::hashBcrypt("hunter22", 4):
+        case fail(e):
+            test::check("hash bcrypt", False)
+            io::err(e.chars())
+        case pending():
+            test::check("hash bcrypt", False)
+        case ok(stored):
+            head String = "$2b$04$"
+            test::check("bcrypt prefix", stored.startsWith(head.chars()))
+            test::check("bcrypt right", crypt::checkBcrypt("hunter22", stored))
+            test::check("bcrypt wrong", not crypt::checkBcrypt("hunter23", stored))
+    known String = "$2b$04$..CA.uOD/eaGAOmJB.yMBuXVkvC8b09bVi1XEpxb.PqgxJfLsB4Lu"
+    test::check("bcrypt known", crypt::checkBcrypt("hello", known))
+
+    test::group("fernet")
+    key String = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+    token String = "gAAAAABrLVxCrJGp55DrF8EDN6rrWyCwDT5NzST71TJ0BOa1DZbz04dqoT8X18g7oT80QqgKcqQjpsIB5UJ7MiwJ_ECc5NbTqQ=="
+    match crypt::fernetOpen(key, token):
+        case fail(e):
+            test::check("open python token", False)
+            io::err(e.chars())
+        case pending():
+            test::check("open python token", False)
+        case ok(plain):
+            test::same("open python token", plain, "saved-note")
+    fresh String = crypt::fernetKey()
+    match crypt::fernetSeal(fresh, "saved-secret"):
+        case fail(e):
+            test::check("seal", False)
+            io::err(e.chars())
+        case pending():
+            test::check("seal", False)
+        case ok(sealed):
+            match crypt::fernetOpen(fresh, sealed):
+                case fail(e):
+                    test::check("round trip", False)
+                    io::err(e.chars())
+                case pending():
+                    test::check("round trip", False)
+                case ok(plain):
+                    test::same("round trip", plain, "saved-secret")
+            match crypt::fernetOpen(key, sealed):
+                case fail(_):
+                    test::check("other key fails", True)
+                case pending():
+                    test::check("other key fails", False)
+                case ok(_):
+                    test::check("other key fails", False)

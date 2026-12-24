@@ -18,6 +18,7 @@ enum Target:
     TCP
     UNIX
     BACKEND
+    TLS
 
 struct Client:
     kind Target
@@ -25,6 +26,10 @@ struct Client:
     port i32
     path String
     fd i32
+    verify bool
+    hops i32
+    headers Map<String, String>
+    cookies Map<String, String>
 
     pub fn tcp(host String, port i32) Client:
         client Client
@@ -32,6 +37,17 @@ struct Client:
         client.host = host
         client.port = port
         client.fd = -1
+        client.verify = True
+        client.hops = 8
+        client.headers = Map::new()
+        client.cookies = Map::new()
+        return client
+
+    pub fn tls(host String, port i32) Client:
+        client Client = Client::tcp(host, port)
+        client.kind = Target::TLS
+        if port == 0:
+            client.port = 443
         return client
 
     pub fn unix(path String) Client:
@@ -39,15 +55,49 @@ struct Client:
         client.kind = Target::UNIX
         client.path = path
         client.fd = -1
+        client.verify = True
+        client.hops = 0
+        client.headers = Map::new()
+        client.cookies = Map::new()
         return client
 
     pub fn backend(fd i32) Client:
         client Client
         client.kind = Target::BACKEND
         client.fd = fd
+        client.headers = Map::new()
+        client.cookies = Map::new()
         return client
 
     use "./call"
+
+    fn header(name String, value String):
+        headerPut(&self.headers, name, value)
+
+    fn follow(on bool):
+        if on:
+            self.hops = 8
+            return
+        self.hops = 0
+
+    fn insecure():
+        self.verify = False
+
+    fn cookie(name String) String:
+        keys Array<String> = self.cookies.keys()
+        want String = name.lower()
+        for i in Range::new(0, keys.size):
+            key String = keys[i]
+            bar i32 = key.find("|")
+            if bar < 0:
+                continue
+            if key.substr(bar + 1, key.size - bar - 1) == want:
+                match self.cookies.get(key):
+                    case some(value):
+                        return value
+                    case none():
+                        return ""
+        return ""
 
     fn get(path String) Promise<Http::Reply>:
         empty String
@@ -57,15 +107,21 @@ struct Client:
         return self.call("POST", path, body)
 
     fn post(path String, body Json) Promise<Http::Reply>:
-        return self.call("POST", path, body)
+        return self.call("POST", path, body.encode())
 
     fn put(path String, body String) Promise<Http::Reply>:
         return self.call("PUT", path, body)
 
     fn put(path String, body Json) Promise<Http::Reply>:
-        return self.call("PUT", path, body)
+        return self.call("PUT", path, body.encode())
+
+    fn patch(path String, body String) Promise<Http::Reply>:
+        return self.call("PATCH", path, body)
 
     fn delete(path String) Promise<Http::Reply>:
         empty String
         return self.call("DELETE", path, empty)
 
+    fn download(path String, dest String) Promise<Http::Reply>:
+        empty String
+        return self.callTo("GET", path, empty, dest)

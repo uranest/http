@@ -3,26 +3,58 @@ fn sendAll(text String) Status:
     sent i32 = 0
     while sent < text.size:
         left i32 = text.size - sent
-        n i64 = cstd::send(self.fd, (&text.data[sent]) as char[], left as u64, cstd::MSG_NOSIGNAL)
+        n i64 = 0
+        if self.ssl != []:
+            wrote i32 = ssl::SSL_write(self.ssl, (&text.data[sent]) as char[], left)
+            n = wrote as i64
+        else:
+            n = cstd::send(self.fd, (&text.data[sent]) as char[], left as u64, cstd::MSG_NOSIGNAL)
         if n <= 0:
             return Status::fail("http: send failed\n")
         sent += n as i32
     return Status::ok()
 
-fn recvAll() Promise<String>:
-    text String
+fn recvSome() Promise<String>:
     part String
     part.resize(65536)
-    while True:
-        n i64 = cstd::recv(self.fd, part.data, 65536 as u64, 0)
-        if n < 0:
-            return Promise::fail("http: recv failed\n")
-        if n == 0:
-            break
-        text.appendAt(&part, 0, n as i32)
+    n i64 = 0
+    if self.ssl != []:
+        got i32 = ssl::SSL_read(self.ssl, part.data, 65536)
+        n = got as i64
+    else:
+        n = cstd::recv(self.fd, part.data, 65536 as u64, 0)
+    if n < 0:
+        return Promise::fail("http: recv failed\n")
+    if n == (0 as i64):
+        empty String
+        return Promise::ok(empty)
+    part.resize(n as i32)
+    return Promise::ok(part)
+
+fn recvAll() Promise<String>:
+    text String
+    open bool = True
+    while open:
+        match self.recvSome():
+            case fail(e):
+                return Promise::fail(e)
+            case pending():
+                return Promise::fail("http: recv pending\n")
+            case ok(part):
+                if part.size == 0:
+                    open = False
+                else:
+                    text.append(&part)
     return Promise::ok(text)
 
 fn close():
+    if self.ssl != []:
+        ssl::SSL_shutdown(self.ssl)
+        ssl::SSL_free(self.ssl)
+        self.ssl = []
+    if self.ctx != []:
+        ssl::SSL_CTX_free(self.ctx)
+        self.ctx = []
     if self.fd < 0:
         return
     cstd::close(self.fd)

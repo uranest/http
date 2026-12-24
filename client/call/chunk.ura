@@ -1,0 +1,38 @@
+fn writeChunked(conn &Conn, file &File, first String) Status:
+    buf String = first
+    while True:
+        while buf.find("\r\n") < 0:
+            match conn.recvSome():
+                case fail(e):
+                    return Status::fail(e)
+                case pending():
+                    return Status::fail("http: recv pending\n")
+                case ok(part):
+                    if part.size == 0:
+                        return Status::fail("http: bad chunk\n")
+                    buf.append(&part)
+        lineEnd i32 = buf.find("\r\n")
+        line String = buf.substr(0, lineEnd)
+        size i32 = line.hex() as i32
+        buf = buf.substr(lineEnd + 2, buf.size - lineEnd - 2)
+        if size <= 0:
+            return Status::ok()
+        while buf.size < size + 2:
+            match conn.recvSome():
+                case fail(e):
+                    return Status::fail(e)
+                case pending():
+                    return Status::fail("http: recv pending\n")
+                case ok(part):
+                    if part.size == 0:
+                        return Status::fail("http: bad chunk\n")
+                    buf.append(&part)
+        piece String = buf.substr(0, size)
+        match file.write(piece):
+            case fail(e):
+                return Status::fail(e)
+            case pending():
+                return Status::fail("http: file pending\n")
+            case ok(_):
+        buf = buf.substr(size + 2, buf.size - size - 2)
+    return Status::ok()

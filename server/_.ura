@@ -2,7 +2,7 @@
 // Names stay distinct: a global shadows a local of the same name.
 mod limits:
     headLimit i32 = 65536      // request line and headers
-    bodyLimit i32 = 8388608    // request body
+    bodyLimit i32 = 33554432   // request body, 32 MiB
     headWait i64 = 10          // seconds to send a request line and its headers
     idleWait i64 = 30          // seconds without a byte read or sent
     ipLimit i32 = 64           // open connections from one untrusted address
@@ -116,6 +116,7 @@ struct Http:
             self.allowHeaders.push("Content-Type")
             self.allowHeaders.push("Authorization")
             self.allowHeaders.push("Accept")
+            self.allowHeaders.push("X-Requested-With")
         return self
 
     fn joinCors(items Array<String>) String:
@@ -154,6 +155,9 @@ struct Http:
         out = out.header("Access-Control-Allow-Origin", allow)
         out = out.header("Access-Control-Allow-Methods", methods)
         out = out.header("Access-Control-Allow-Headers", headers)
+        if allow != "*":
+            yes String = "true"
+            out = out.header("Access-Control-Allow-Credentials", yes)
         vary String = "Origin"
         out = out.header("Vary", vary)
         return out

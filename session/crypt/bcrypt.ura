@@ -1,0 +1,55 @@
+link "crypt"
+
+mod cryptlib:
+    proto crypt_r(phrase char[], setting char[], data char[]) i8[]
+    proto crypt_gensalt_rn(prefix char[], count u64, rbytes char[], nrbytes i32, output char[], outsize i32) i8[]
+
+fn cutBcrypt(plain String) String:
+    if plain.size <= 72:
+        return plain
+    return plain.substr(0, 72)
+
+fn bcryptData() String:
+    data String
+    i i32 = 0
+    while i < 32768:
+        data.push(0 as char)
+        i += 1
+    return data
+
+fn hashBcrypt(pass String, rounds i32) Promise<String>:
+    if rounds < 4 or rounds > 31:
+        return Promise::fail("crypt: bcrypt rounds must be 4 to 31\n")
+    secret String = crypt::cutBcrypt(pass)
+    raw String = crypt::mustRandom(16)
+    out Array<char>
+    out.resize(192)
+    prefix String = "$2b$"
+    made i8[] = cryptlib::crypt_gensalt_rn(prefix.chars(), rounds as u64, raw.data as char[], 16, out.data as char[], 192)
+    if made == []:
+        return Promise::fail("crypt: bcrypt salt failed\n")
+    setting String = String::new(made)
+    data String = crypt::bcryptData()
+    hashed i8[] = cryptlib::crypt_r(secret.chars(), setting.chars(), data.data as char[])
+    if hashed == []:
+        return Promise::fail("crypt: bcrypt hash failed\n")
+    stored String = String::new(hashed)
+    if stored.size == 0 or stored.data[0] == '*':
+        return Promise::fail("crypt: bcrypt hash failed\n")
+    return Promise::ok(stored)
+
+fn hashBcrypt(pass String) Promise<String>:
+    return crypt::hashBcrypt(pass, 12)
+
+fn checkBcrypt(pass String, stored String) bool:
+    if stored.size == 0:
+        return False
+    secret String = crypt::cutBcrypt(pass)
+    data String = crypt::bcryptData()
+    hashed i8[] = cryptlib::crypt_r(secret.chars(), stored.chars(), data.data as char[])
+    if hashed == []:
+        return False
+    got String = String::new(hashed)
+    if got.size == 0 or got.data[0] == '*':
+        return False
+    return crypt::same(got, stored)

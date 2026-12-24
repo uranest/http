@@ -9,3 +9,6 @@ mod crypt:
 
     use "./sha"
     use "./random"
+    use "./aes"
+    use "./bcrypt"
+    use "./fernet"

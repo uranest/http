@@ -24,6 +24,14 @@ fn statusCode(head String) i32:
         return 0
     return cstd::atoi(head.substr(at + 1, 3).chars())
 
+fn replyHead(head String) Promise<Http::Reply>:
+    blank String
+    raw String = head
+    if raw.find("\r\n\r\n") < 0:
+        raw.join("\r\n\r\n")
+    reply Http::Reply
+    return reply.parse(raw)
+
 fn parse(raw String) Promise<Http::Reply>:
     cut i32 = self.headerEnd(raw)
     if cut < 0:

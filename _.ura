@@ -16,8 +16,11 @@ use "@/cstd"
 use "@/json"
 use "@/term"
 
+link "crypt"
+
 use "./header"
 use "./session"
+use "./conn/ssl"
 use "./conn"
 
 mod Http:
@@ -28,6 +31,12 @@ mod Http:
 use "./server"
 use "./env"
 use "./ui"
+
+operator = (left &Http::Part, right &Http::Part):
+    left.name = right.name
+    left.filename = right.filename
+    left.mime = right.mime
+    left.data = right.data
 
 operator = (left &Http::Request, right &Http::Request):
     left.method = right.method
@@ -61,6 +70,10 @@ operator = (left &Http::Client, right &Http::Client):
     left.port = right.port
     left.path = right.path
     left.fd = right.fd
+    left.verify = right.verify
+    left.hops = right.hops
+    left.headers = right.headers
+    left.cookies = right.cookies
 
 operator $ (value &Http::Mime) String:
     match value:

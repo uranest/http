@@ -1,0 +1,30 @@
+fn startTls(host String, verify bool) Status:
+    method i8[] = ssl::TLS_client_method()
+    if method == []:
+        return Status::fail("http: tls method\n")
+    ctx i8[] = ssl::SSL_CTX_new(method)
+    if ctx == []:
+        return Status::fail("http: tls context\n")
+    if verify:
+        ssl::SSL_CTX_set_default_verify_paths(ctx)
+        ssl::SSL_CTX_set_verify(ctx, ssl::SSL_VERIFY_PEER, [])
+    else:
+        ssl::SSL_CTX_set_verify(ctx, ssl::SSL_VERIFY_NONE, [])
+    handle i8[] = ssl::SSL_new(ctx)
+    if handle == []:
+        ssl::SSL_CTX_free(ctx)
+        return Status::fail("http: tls session\n")
+    if ssl::SSL_set_fd(handle, self.fd) != 1:
+        ssl::SSL_free(handle)
+        ssl::SSL_CTX_free(ctx)
+        return Status::fail("http: tls socket\n")
+    ssl::SSL_ctrl(handle, ssl::SSL_CTRL_SET_TLSEXT_HOSTNAME, 0, host.chars() as i8[])
+    if verify:
+        ssl::SSL_set1_host(handle, host.chars())
+    if ssl::SSL_connect(handle) != 1:
+        ssl::SSL_free(handle)
+        ssl::SSL_CTX_free(ctx)
+        return Status::fail("http: tls handshake\n")
+    self.ssl = handle
+    self.ctx = ctx
+    return Status::ok()

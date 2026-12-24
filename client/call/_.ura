@@ -1,11 +1,30 @@
+use "./chunk"
+
 fn open() Promise<Conn>:
     match self.kind:
         case Target::UNIX:
             return Conn::unix(self.path)
         case Target::TCP:
             return Conn::tcp(self.host, self.port)
+        case Target::TLS:
+            conn Conn = match Conn::tcp(self.host, self.port):
+                        case fail(e):   return Promise::fail(e)
+                        case pending(): return Promise::fail("http: connect pending\n")
+                        case ok(got):   got
+            match conn.startTls(self.host, self.verify):
+                case fail(e):
+                    conn.close()
+                    return Promise::fail(e)
+                case pending():
+                    conn.close()
+                    return Promise::fail("http: tls pending\n")
+                case ok():
+                    return Promise::ok(conn)
+            return Promise::fail("http: tls pending\n")
         case Target::BACKEND:
             return Promise::ok(Conn::backend(self.fd))
+
+    return Promise::fail("http: bad target\n")
 
 // a path that could break the request line: empty, or with a space or a control letter
 fn badTarget(path String) bool:
@@ -17,28 +36,201 @@ fn badTarget(path String) bool:
             return True
     return False
 
+fn hostLine() String:
+    if self.host.size == 0:
+        return "localhost"
+    if self.kind == Target::TLS and self.port == 443:
+        return self.host
+    if self.kind == Target::TCP and self.port == 80:
+        return self.host
+    if self.kind == Target::UNIX or self.kind == Target::BACKEND:
+        return "localhost"
+    return $"{self.host}:{self.port}"
+
+fn cookieHeader() String:
+    out String
+    keys Array<String> = self.cookies.keys()
+    host String = self.host.lower()
+    for i in Range::new(0, keys.size):
+        key String = keys[i]
+        bar i32 = key.find("|")
+        if bar < 0:
+            continue
+        domain String = key.substr(0, bar)
+        name String = key.substr(bar + 1, key.size - bar - 1)
+        if not self.hostFits(host, domain):
+            continue
+        match self.cookies.get(key):
+            case some(value):
+                if out.size > 0:
+                    out.join("; ")
+                out.join($"{name}={value}")
+            case none():
+    return out
+
+fn hostFits(host String, domain String) bool:
+    if domain.size == 0:
+        return True
+    if host == domain:
+        return True
+    if host.size <= domain.size:
+        return False
+    cut i32 = host.size - domain.size
+    if host.data[cut - 1] != '.':
+        return False
+    return host.substr(cut, domain.size) == domain
+
+fn takeCookies(reply &Http::Reply):
+    raw String = reply.header("set-cookie")
+    if raw.size == 0:
+        return
+    // several Set-Cookie lines were joined with ", "
+    i i32 = 0
+    while i < raw.size:
+        start i32 = i
+        while i < raw.size:
+            if raw.data[i] == ',' and i + 1 < raw.size and raw.data[i + 1] == ' ':
+                // a comma inside Expires is followed by a space too; split only when the next piece has '=' before ';'
+                rest String = raw.substr(i + 2, raw.size - i - 2)
+                eq i32 = rest.find("=")
+                semi i32 = rest.find(";")
+                if eq > 0 and (semi < 0 or eq < semi):
+                    break
+            i += 1
+        piece String = raw.substr(start, i - start).trim()
+        self.keepCookie(piece)
+        if i < raw.size:
+            i += 2
+
+fn keepCookie(piece String):
+    semi i32 = piece.find(";")
+    pair String = piece
+    attrs String
+    if semi >= 0:
+        pair = piece.substr(0, semi)
+        attrs = piece.substr(semi + 1, piece.size - semi - 1)
+    eq i32 = pair.find("=")
+    if eq <= 0:
+        return
+    name String = pair.substr(0, eq).trim().lower()
+    value String = pair.substr(eq + 1, pair.size - eq - 1).trim()
+    domain String = self.host.lower()
+    low String = attrs.lower()
+    at i32 = low.find("domain=")
+    if at >= 0:
+        rest String = attrs.substr(at + 7, attrs.size - at - 7)
+        end i32 = rest.find(";")
+        if end >= 0:
+            rest = rest.substr(0, end)
+        domain = rest.trim().lower()
+        if domain.size > 0 and domain.data[0] == '.':
+            domain = domain.substr(1, domain.size - 1)
+    self.cookies.put($"{domain}|{name}", value)
+
+fn requestText(method String, path String, body String) String:
+    req String = $"{method} {path} HTTP/1.1\r\nHost: {self.hostLine()}\r\nConnection: close\r\n"
+    keys Array<String> = self.headers.keys()
+    for i in Range::new(0, keys.size):
+        name String = keys[i]
+        if name == "host" or name == "content-length" or name == "connection":
+            continue
+        match self.headers.get(name):
+            case some(value):
+                req.join($"{name}: {headerSafe(value)}\r\n")
+            case none():
+    cookie String = self.cookieHeader()
+    if cookie.size > 0 and not headerHas(&self.headers, "cookie"):
+        req.join($"Cookie: {cookie}\r\n")
+    if body.size > 0:
+        if not headerHas(&self.headers, "content-type"):
+            req.join("Content-Type: application/json\r\n")
+        req.join($"Content-Length: {body.size}\r\n")
+    req.join("\r\n")
+    if body.size > 0:
+        for i in Range::new(0, body.size):
+            req.push(body.data[i])
+    return req
+
+fn redirectTo(reply &Http::Reply) String:
+    code i32 = reply.status as i32
+    if code != 301 and code != 302 and code != 303 and code != 307 and code != 308:
+        return ""
+    return reply.header("location")
+
+fn applyUrl(url String) String:
+    // returns the path to request, and updates host/port/tls when the URL is absolute
+    if url.startsWith("https://"):
+        return self.takeAbsolute(url, 8, True)
+    if url.startsWith("http://"):
+        return self.takeAbsolute(url, 7, False)
+    if url.startsWith("/"):
+        return url
+    return $"/{url}"
+
+fn takeAbsolute(url String, skip i32, secure bool) String:
+    rest String = url.substr(skip, url.size - skip)
+    slash i32 = rest.find("/")
+    hostport String = rest
+    path String = "/"
+    if slash >= 0:
+        hostport = rest.substr(0, slash)
+        path = rest.substr(slash, rest.size - slash)
+    colon i32 = hostport.find(":")
+    if colon >= 0:
+        self.host = hostport.substr(0, colon)
+        self.port = hostport.substr(colon + 1, hostport.size - colon - 1).to<i32>()
+    else:
+        self.host = hostport
+        if secure:
+            self.port = 443
+        else:
+            self.port = 80
+    if secure:
+        self.kind = Target::TLS
+    else:
+        self.kind = Target::TCP
+    return path
+
 fn call(method String, path String, body String) Promise<Http::Reply>:
+    empty String
+    return self.callTo(method, path, body, empty)
+
+fn callTo(method String, path String, body String, dest String) Promise<Http::Reply>:
     if not headerToken(method):
         return Promise::fail("http: bad method\n")
     if self.badTarget(path):
         return Promise::fail("http: bad path\n")
+
+    verb String = method
+    target String = path
+    payload String = body
+    hop i32 = 0
+    while True:
+        reply Http::Reply = match self.once(verb, target, payload, dest):
+                            case fail(e):   return Promise::fail(e)
+                            case pending(): return Promise::fail("http: call pending\n")
+                            case ok(got):   got
+        self.takeCookies(&reply)
+        next String = self.redirectTo(&reply)
+        if next.size == 0 or hop >= self.hops:
+            return Promise::ok(reply)
+        hop += 1
+        target = self.applyUrl(next)
+        code i32 = reply.status as i32
+        if code == 303 or ((code == 301 or code == 302) and verb != "GET" and verb != "HEAD"):
+            verb = "GET"
+            payload = ""
+        dest = ""
+
+    return Promise::fail("http: redirect loop\n")
+
+fn once(method String, path String, body String, dest String) Promise<Http::Reply>:
     conn Conn = match self.open():
                 case fail(e):   return Promise::fail(e)
                 case pending(): return Promise::fail("http: connect pending\n")
                 case ok(got):   got
 
-    req String = $"{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n"
-    if body.size > 0:
-        ctype String = "Content-Type: application/json\r\n"
-        req.join(ctype.chars())
-        clen String = $"Content-Length: {body.size}\r\n"
-        req.join(clen.chars())
-    blank String = "\r\n"
-    req.join(blank.chars())
-    if body.size > 0:
-        for i in Range::new(0, body.size):
-            req.push(body.data[i])
-
+    req String = self.requestText(method, path, body)
     match conn.sendAll(req):
         case fail(e):
             conn.close()
@@ -48,17 +240,113 @@ fn call(method String, path String, body String) Promise<Http::Reply>:
             return Promise::fail("http: send pending\n")
         case ok():
 
-    raw String = match conn.recvAll():
-                 case fail(e):
-                     conn.close()
-                     return Promise::fail(e)
-                 case pending():
-                     conn.close()
-                     return Promise::fail("http: recv pending\n")
-                 case ok(got): got
+    if dest.size == 0:
+        raw String = match conn.recvAll():
+                     case fail(e):
+                         conn.close()
+                         return Promise::fail(e)
+                     case pending():
+                         conn.close()
+                         return Promise::fail("http: recv pending\n")
+                     case ok(got): got
+        conn.close()
+        reply Http::Reply
+        return reply.parse(raw)
+
+    reply Http::Reply = match self.stream(conn, dest):
+                        case fail(e):
+                            conn.close()
+                            return Promise::fail(e)
+                        case pending():
+                            conn.close()
+                            return Promise::fail("http: recv pending\n")
+                        case ok(got): got
     conn.close()
-    reply Http::Reply
-    return reply.parse(raw)
+    return Promise::ok(reply)
+
+fn stream(conn Conn, dest String) Promise<Http::Reply>:
+    raw String
+    while raw.find("\r\n\r\n") < 0:
+        match conn.recvSome():
+            case fail(e):
+                return Promise::fail(e)
+            case pending():
+                return Promise::fail("http: recv pending\n")
+            case ok(part):
+                if part.size == 0:
+                    return Promise::fail("http: bad response\n")
+                raw.append(&part)
+        if raw.size > 65536:
+            return Promise::fail("http: response head too big\n")
+
+    cut i32 = raw.find("\r\n\r\n")
+    head String = raw.substr(0, cut + 4)
+    rest String = raw.substr(cut + 4, raw.size - cut - 4)
+    blank Http::Reply
+    reply Http::Reply = match blank.replyHead(head):
+                        case fail(e):   return Promise::fail(e)
+                        case pending(): return Promise::fail("http: parse pending\n")
+                        case ok(got):   got
+
+    file File = match File::create(dest):
+                case fail(e):   return Promise::fail(e)
+                case pending(): return Promise::fail("http: file pending\n")
+                case ok(got):   got
+
+    encoding String = reply.header("transfer-encoding").lower()
+    if encoding.find("chunked") >= 0:
+        match self.writeChunked(&conn, &file, rest):
+            case fail(e):
+                file.close()
+                return Promise::fail(e)
+            case pending():
+                file.close()
+                return Promise::fail("http: file pending\n")
+            case ok():
+    else:
+        match self.writeAll(&file, rest):
+            case fail(e):
+                file.close()
+                return Promise::fail(e)
+            case pending():
+                file.close()
+                return Promise::fail("http: file pending\n")
+            case ok():
+        open bool = True
+        while open:
+            match conn.recvSome():
+                case fail(e):
+                    file.close()
+                    return Promise::fail(e)
+                case pending():
+                    file.close()
+                    return Promise::fail("http: recv pending\n")
+                case ok(part):
+                    if part.size == 0:
+                        open = False
+                    else:
+                        match self.writeAll(&file, part):
+                            case fail(e):
+                                file.close()
+                                return Promise::fail(e)
+                            case pending():
+                                file.close()
+                                return Promise::fail("http: file pending\n")
+                            case ok():
+    file.close()
+    return Promise::ok(reply)
+
+fn writeAll(file &File, text String) Status:
+    if text.size == 0:
+        return Status::ok()
+    match file.write(text):
+        case fail(e):
+            return Status::fail(e)
+        case pending():
+            return Status::fail("http: file pending\n")
+        case ok(_):
+            return Status::ok()
+    return Status::fail("http: file pending\n")
 
 fn call(method String, path String, body Json) Promise<Http::Reply>:
     return self.call(method, path, body.encode())

@@ -1,0 +1,154 @@
+clientPort i32 = 18441
+tlsPort i32 = 18443
+
+fn runClientServer():
+    app Http = Http::new().hush()
+    app.get("/host", req &Http::Request) Http::Response:
+        return Http::Response::ok().text(req.header("host"))
+    app.get("/seen", req &Http::Request) Http::Response:
+        return Http::Response::ok().text(req.header("x-note"))
+    app.get("/set", req &Http::Request) Http::Response:
+        return Http::Response::ok().text("set").cookie("sid", "abc")
+    app.get("/who", req &Http::Request) Http::Response:
+        return Http::Response::ok().text(req.cookie("sid"))
+    app.get("/go", req &Http::Request) Http::Response:
+        return Http::Response::redirect("/host")
+    app.get("/file", req &Http::Request) Http::Response:
+        return Http::Response::ok().text("saved-body")
+    match app.listen(clientPort):
+        case fail(e):
+            io::err(e.chars())
+        case pending():
+        case ok():
+    exit(1)
+
+fn startClientServer() Promise<Process>:
+    proc Process = match Process::new():
+                   case fail(e):   return Promise::fail(e)
+                   case pending(): return Promise::fail("fork pending\n")
+                   case ok(got):   got
+    if proc.isChild():
+        runClientServer()
+        exit(1)
+    if not test::waitPort(clientPort, 5000):
+        test::stop(&proc)
+        return Promise::fail("client server did not start\n")
+    return Promise::ok(proc)
+
+fn replyText(done Promise<Http::Reply>) String:
+    match done:
+        case fail(e):
+            return e
+        case pending():
+            return "pending"
+        case ok(reply):
+            return reply.body
+    return ""
+
+fn clientChecks():
+    test::group("client")
+    started Promise<Process> = startClientServer()
+    proc Process
+    match started:
+        case fail(e):
+            test::fail("start", e.trim())
+            return
+        case pending():
+            test::fail("start", "pending")
+            return
+        case ok(got):
+            proc = got
+
+    client Http::Client = Http::Client::tcp("127.0.0.1", clientPort)
+    test::same("host header", replyText(client.get("/host")), $"127.0.0.1:{clientPort}")
+
+    client.header("X-Note", "from-client")
+    test::same("custom header", replyText(client.get("/seen")), "from-client")
+
+    test::same("set cookie", replyText(client.get("/set")), "set")
+    test::same("cookie jar", client.cookie("sid"), "abc")
+    test::same("cookie sent", replyText(client.get("/who")), "abc")
+
+    client.follow(False)
+    stopped Http::Reply
+    match client.get("/go"):
+        case ok(got):
+            stopped = got
+        case fail(e):
+            test::fail("redirect off", e.trim())
+        case pending():
+            test::fail("redirect off", "pending")
+    test::check("redirect stays", (stopped.status as i32) == 302)
+
+    client.follow(True)
+    test::same("redirect followed", replyText(client.get("/go")), $"127.0.0.1:{clientPort}")
+
+    dest String = "/tmp/ura-http-download.txt"
+    match client.download("/file", dest):
+        case fail(e):
+            test::fail("download", e.trim())
+        case pending():
+            test::fail("download", "pending")
+        case ok(got):
+            test::check("download status", (got.status as i32) == 200)
+    match File::open(dest):
+        case fail(e):
+            test::fail("download file", e.trim())
+        case pending():
+            test::fail("download file", "pending")
+        case ok(file):
+            match file.readfull():
+                case ok(text):
+                    test::same("download body", text, "saved-body")
+                case fail(e):
+                    test::fail("download read", e.trim())
+                case pending():
+                    test::fail("download read", "pending")
+            file.close()
+
+    test::stop(&proc)
+    tlsChecks()
+
+fn tlsChecks():
+    test::group("tls")
+    made Promise<i32> = run("openssl req -x509 -newkey rsa:2048 -keyout /tmp/ura-http-key.pem -out /tmp/ura-http-cert.pem -days 1 -nodes -subj /CN=localhost")
+    match made:
+        case fail(e):
+            test::fail("cert", e.trim())
+            return
+        case pending():
+            test::fail("cert", "pending")
+            return
+        case ok(code):
+            if code != 0:
+                test::fail("cert", "openssl req failed")
+                return
+
+    serve String = $"openssl s_server -quiet -accept {tlsPort} -cert /tmp/ura-http-cert.pem -key /tmp/ura-http-key.pem -www"
+    kid Promise<Process> = test::run(serve)
+    proc Process
+    match kid:
+        case fail(e):
+            test::fail("tls server", e.trim())
+            return
+        case pending():
+            test::fail("tls server", "pending")
+            return
+        case ok(got):
+            proc = got
+    if not test::waitPort(tlsPort, 5000):
+        test::stop(&proc)
+        test::fail("tls server", "did not listen")
+        return
+
+    client Http::Client = Http::Client::tls("127.0.0.1", tlsPort)
+    client.insecure()
+    match client.get("/"):
+        case fail(e):
+            test::fail("https get", e.trim())
+        case pending():
+            test::fail("https get", "pending")
+        case ok(reply):
+            test::check("https status", (reply.status as i32) == 200)
+            test::holds("https body", reply.body, "s_server")
+    test::stop(&proc)

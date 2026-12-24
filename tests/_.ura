@@ -6,8 +6,12 @@ use "./raw"
 use "./session"
 use "./wire"
 use "./server"
+use "./client"
+use "./upload"
 
 sessionChecks()
 wireChecks()
 serverChecks()
+clientChecks()
+uploadChecks()
 return test::finish()

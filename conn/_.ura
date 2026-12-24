@@ -5,15 +5,22 @@ fn asAddr(data i8[]) &Addr:
 
 struct Conn:
     fd i32
+    ssl i8[]
+    ctx i8[]
 
     use "./io"
     use "./tcp"
     use "./unix"
+    use "./tls"
 
     pub fn backend(fd i32) Conn:
         conn Conn
         conn.fd = fd
+        conn.ssl = []
+        conn.ctx = []
         return conn
 
 operator = (left &Conn, right &Conn):
     left.fd = right.fd
+    left.ssl = right.ssl
+    left.ctx = right.ctx

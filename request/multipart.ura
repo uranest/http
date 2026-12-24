@@ -1,0 +1,109 @@
+fn boundAt(text String, mark String, start i32) i32:
+    if mark.size == 0 or start < 0:
+        return -1
+    last i32 = text.size - mark.size
+    i i32 = start
+    while i <= last:
+        same bool = True
+        j i32 = 0
+        while j < mark.size:
+            if text.data[i + j] != mark.data[j]:
+                same = False
+                break
+            j += 1
+        if same:
+            return i
+        i += 1
+    return -1
+
+fn partHeader(head String, name String) String:
+    key String = name.lower()
+    i i32 = 0
+    while i < head.size:
+        end i32 = i
+        while end < head.size and head.data[end] != '\r':
+            end += 1
+        line String = head.substr(i, end - i)
+        colon i32 = line.find(":")
+        if colon > 0 and line.substr(0, colon).trim().lower() == key:
+            return line.substr(colon + 1, line.size - colon - 1).trim()
+        if end + 2 <= head.size:
+            i = end + 2
+        else:
+            i = head.size
+    return ""
+
+fn quotedValue(text String, key String) String:
+    at i32 = text.lower().find(key.chars())
+    if at < 0:
+        return ""
+    rest String = text.substr(at + key.size, text.size - at - key.size)
+    if rest.size == 0 or rest.data[0] != '"':
+        return ""
+    end i32 = 1
+    while end < rest.size and rest.data[end] != '"':
+        end += 1
+    return rest.substr(1, end - 1)
+
+fn boundaryOf(kind String) String:
+    low String = kind.lower()
+    at i32 = low.find("boundary=")
+    if at < 0:
+        return ""
+    raw String = kind.substr(at + 9, kind.size - at - 9).trim()
+    if raw.size >= 2 and raw.data[0] == '"':
+        end i32 = 1
+        while end < raw.size and raw.data[end] != '"':
+            end += 1
+        return raw.substr(1, end - 1)
+    semi i32 = raw.find(";")
+    if semi >= 0:
+        raw = raw.substr(0, semi).trim()
+    return raw
+
+fn parts() Promise<Array<Http::Part>>:
+    out Array<Http::Part>
+    kind String = self.header("content-type")
+    mark String = self.boundaryOf(kind)
+    if mark.size == 0:
+        return Promise::fail("http: missing multipart boundary\n")
+    dash String = $"--{mark}"
+    at i32 = self.boundAt(self.body, dash, 0)
+    if at < 0:
+        return Promise::fail("http: bad multipart body\n")
+    at += dash.size
+    while at < self.body.size:
+        if at + 1 < self.body.size and self.body.data[at] == '-' and self.body.data[at + 1] == '-':
+            return Promise::ok(out)
+        if at + 1 < self.body.size and self.body.data[at] == '\r' and self.body.data[at + 1] == '\n':
+            at += 2
+        next i32 = self.boundAt(self.body, $"\r\n{dash}", at)
+        if next < 0:
+            return Promise::fail("http: bad multipart body\n")
+        chunk String = self.body.substr(at, next - at)
+        split String = "\r\n\r\n"
+        sep i32 = self.boundAt(chunk, split, 0)
+        if sep < 0:
+            return Promise::fail("http: bad multipart part\n")
+        head String = chunk.substr(0, sep)
+        data String = chunk.substr(sep + 4, chunk.size - sep - 4)
+        disp String = self.partHeader(head, "content-disposition")
+        one Http::Part
+        one.name = self.quotedValue(disp, "name=")
+        one.filename = self.quotedValue(disp, "filename=")
+        one.mime = self.partHeader(head, "content-type")
+        one.data = data
+        out.push(one)
+        at = next + 2 + dash.size
+    return Promise::ok(out)
+
+fn part(name String) Promise<Http::Part>:
+    got Array<Http::Part> = match self.parts():
+                            case fail(e):   return Promise::fail(e)
+                            case pending(): return Promise::fail("http: multipart pending\n")
+                            case ok(list):  list
+    want String = name
+    for i in Range::new(0, got.size):
+        if got[i].name == want:
+            return Promise::ok(got[i])
+    return Promise::fail($"http: no part {name}\n")

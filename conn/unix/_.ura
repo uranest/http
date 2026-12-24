@@ -20,4 +20,6 @@ pub fn unix(path String) Promise<Conn>:
     quiet.quietPipe()
     conn Conn
     conn.fd = fd
+    conn.ssl = []
+    conn.ctx = []
     return Promise::ok(conn)
