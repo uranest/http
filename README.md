@@ -96,6 +96,7 @@ Unix sockets use `Http::Client::unix("/var/run/docker.sock")`.
 |---|---|
 | `app.get/post/put/delete(path, handler)` | add a route; `:id` is a path slot |
 | `req.param("id")` / `req.query("q")` | read a path slot or a query value |
+| `urlEncode(text)` / `urlDecode(text)` | percent-encode or decode one query value |
 | `req.doc()` | read a JSON object body |
 | `app.cors(origins)` | allow those browser origins |
 | `app.mount(router)` | attach another router |

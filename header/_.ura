@@ -55,6 +55,38 @@ fn hexNibble(c char) i32:
         return (c as i32) - ('A' as i32) + 10
     return -1
 
+fn hexDigit(n i32) char:
+    if n < 10:
+        return ('0' as i32 + n) as char
+    return ('A' as i32 + (n - 10)) as char
+
+// RFC 3986 unreserved: letters, digits, and - . _ ~
+fn urlPlain(code i32) bool:
+    if code >= 48 and code <= 57:
+        return True
+    if code >= 65 and code <= 90:
+        return True
+    if code >= 97 and code <= 122:
+        return True
+    if code == 45 or code == 46 or code == 95 or code == 126:
+        return True
+    return False
+
+fn urlEncode(text String) String:
+    out String
+
+    for i in Range::new(0, text.size):
+        code i32 = (text.data[i] as u8) as i32
+
+        if urlPlain(code):
+            out.push(text.data[i])
+        else:
+            out.push('%')
+            out.push(hexDigit(code / 16))
+            out.push(hexDigit(code % 16))
+
+    return out
+
 fn urlDecode(text String) String:
     out String
     i i32 = 0
