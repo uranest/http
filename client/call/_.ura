@@ -123,8 +123,9 @@ fn keepCookie(piece String):
         if end >= 0:
             rest = rest.substr(0, end)
         domain = rest.trim().lower()
-        if domain.size > 0 and domain.data[0] == '.':
-            domain = domain.substr(1, domain.size - 1)
+        if domain.size > 0:
+            if domain.data[0] == '.':
+                domain = domain.substr(1, domain.size - 1)
     self.cookies.put($"{domain}|{name}", value)
 
 fn requestText(method String, path String, body String) String:

@@ -20,8 +20,9 @@ fn pathKeys(path String) Array<String>:
     for i in Range::new(0, parts.size):
         part String
         part = parts[i]
-        if part.size > 0 and part.data[0] == ':':
-            keys.push(part.substr(1, part.size - 1))
+        if part.size > 0:
+            if part.data[0] == ':':
+                keys.push(part.substr(1, part.size - 1))
     return keys
 
 fn schemaOf(node Json) Json:

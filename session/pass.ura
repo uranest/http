@@ -7,13 +7,11 @@ fn hashPass(pass String, salt String, rounds i32) String:
 fn hashPass(pass String, salt String) String:
     return hashPass(pass, salt, crypt::hashRounds)
 
-fn passMark() String:
-    mark String = "$pbkdf2-sha256$"
-    return mark
+passMark String = "$pbkdf2-sha256$"
 
 // rounds stored in a hash, 0 for a hash from before pbkdf2
 fn passRounds(stored String) i32:
-    mark String = passMark()
+    mark String = passMark
     at i32 = stored.find(mark.chars())
     if at < 0:
         return 0
@@ -25,7 +23,7 @@ fn passRounds(stored String) i32:
 
 // true when pass matches a hash from hashPass, old hashes included
 fn checkPass(pass String, stored String) bool:
-    mark String = passMark()
+    mark String = passMark
     at i32 = stored.find(mark.chars())
     if at < 0:
         return checkOldPass(pass, stored)

@@ -36,8 +36,12 @@ fn uploadChecks():
         test::fail("start", "upload server did not start")
         return
 
-    body String = "--xyz\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.csv\"\r\nContent-Type: text/csv\r\n\r\nsku;12.50\r\n--xyz--\r\n"
-    req String = $"POST /file HTTP/1.1\r\nHost: t\r\nContent-Type: multipart/form-data; boundary=xyz\r\nContent-Length: {body.size}\r\nConnection: close\r\n\r\n{body}"
+    body String = "--xyz\r\n"
+        "Content-Disposition: form-data; name=\"file\"; filename=\"a.csv\"\r\n"
+        "Content-Type: text/csv\r\n\r\nsku;12.50\r\n--xyz--\r\n"
+    req String = $"POST /file HTTP/1.1\r\nHost: t\r\n"
+        $"Content-Type: multipart/form-data; boundary=xyz\r\n"
+        $"Content-Length: {body.size}\r\nConnection: close\r\n\r\n{body}"
     reply String = test::talk(uploadPort, req)
     test::holds("multipart file", reply, "a.csv:sku;12.50")
     test::stop(&proc)

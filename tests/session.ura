@@ -16,7 +16,8 @@ fn sessionChecks():
     test::same("sha256 two blocks",
                crypt::hex(crypt::sum("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
                "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
-    test::same("hmac", crypt::hex(crypt::hmac("key", "The quick brown fox jumps over the lazy dog")),
+    test::same("hmac", crypt::hex(crypt::hmac("key",
+               "The quick brown fox jumps over the lazy dog")),
                "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8")
     test::same("pbkdf2 1", crypt::hex(crypt::pbkdf2("password", "salt", 1)),
                "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b")

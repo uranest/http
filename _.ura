@@ -74,16 +74,3 @@ operator = (left &Http::Client, right &Http::Client):
     left.hops = right.hops
     left.headers = right.headers
     left.cookies = right.cookies
-
-operator $ (value &Http::Mime) String:
-    match value:
-        case Http::Mime::html: return "text/html; charset=utf-8"
-        case Http::Mime::json: return "application/json; charset=utf-8"
-        case Http::Mime::text: return "text/plain; charset=utf-8"
-        case Http::Mime::js:   return "application/javascript; charset=utf-8"
-        case Http::Mime::css:  return "text/css; charset=utf-8"
-        case Http::Mime::svg:  return "image/svg+xml; charset=utf-8"
-        case Http::Mime::jpeg: return "image/jpeg"
-        case Http::Mime::png:  return "image/png"
-        case Http::Mime::webp: return "image/webp"
-        case Http::Mime::ico:  return "image/x-icon"

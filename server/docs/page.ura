@@ -155,7 +155,8 @@ fn docsHtml() String:
 
     html += "</aside><main>"
     html += "<h1>Routes</h1>"
-    html += "<p class=\"docs-lead\">Each route lists its input and output.</p>"
+    html += "<p class=\"docs-lead\">"
+        "Each route lists its input and output.</p>"
 
     for i in Range::new(0, self.routes.size):
         route Route

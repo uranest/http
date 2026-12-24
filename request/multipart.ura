@@ -21,7 +21,9 @@ fn partHeader(head String, name String) String:
     i i32 = 0
     while i < head.size:
         end i32 = i
-        while end < head.size and head.data[end] != '\r':
+        while end < head.size:
+            if head.data[end] == '\r':
+                break
             end += 1
         line String = head.substr(i, end - i)
         colon i32 = line.find(":")
@@ -38,10 +40,14 @@ fn quotedValue(text String, key String) String:
     if at < 0:
         return ""
     rest String = text.substr(at + key.size, text.size - at - key.size)
-    if rest.size == 0 or rest.data[0] != '"':
+    if rest.size == 0:
+        return ""
+    if rest.data[0] != '"':
         return ""
     end i32 = 1
-    while end < rest.size and rest.data[end] != '"':
+    while end < rest.size:
+        if rest.data[end] == '"':
+            break
         end += 1
     return rest.substr(1, end - 1)
 
@@ -51,11 +57,14 @@ fn boundaryOf(kind String) String:
     if at < 0:
         return ""
     raw String = kind.substr(at + 9, kind.size - at - 9).trim()
-    if raw.size >= 2 and raw.data[0] == '"':
-        end i32 = 1
-        while end < raw.size and raw.data[end] != '"':
-            end += 1
-        return raw.substr(1, end - 1)
+    if raw.size >= 2:
+        if raw.data[0] == '"':
+            end i32 = 1
+            while end < raw.size:
+                if raw.data[end] == '"':
+                    break
+                end += 1
+            return raw.substr(1, end - 1)
     semi i32 = raw.find(";")
     if semi >= 0:
         raw = raw.substr(0, semi).trim()

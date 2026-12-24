@@ -16,9 +16,6 @@ fn lastHasDot(path String) bool:
         i -= 1
     return False
 
-fn deny() Http::Response:
-    return Http::Response::unauthorized().json("sign in first")
-
 fn notFound() Http::Response:
     return Http::Response::notFound().html("not found\n")
 

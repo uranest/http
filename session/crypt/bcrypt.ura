@@ -34,7 +34,9 @@ fn hashBcrypt(pass String, rounds i32) Promise<String>:
     if hashed == []:
         return Promise::fail("crypt: bcrypt hash failed\n")
     stored String = String::new(hashed)
-    if stored.size == 0 or stored.data[0] == '*':
+    if stored.size == 0:
+        return Promise::fail("crypt: bcrypt hash failed\n")
+    if stored.data[0] == '*':
         return Promise::fail("crypt: bcrypt hash failed\n")
     return Promise::ok(stored)
 
@@ -50,6 +52,8 @@ fn checkBcrypt(pass String, stored String) bool:
     if hashed == []:
         return False
     got String = String::new(hashed)
-    if got.size == 0 or got.data[0] == '*':
+    if got.size == 0:
+        return False
+    if got.data[0] == '*':
         return False
     return crypt::same(got, stored)

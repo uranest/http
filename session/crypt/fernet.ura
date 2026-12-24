@@ -168,7 +168,9 @@ fn fernetOpen(key String, token String) Promise<String>:
                   case fail(e):   return Promise::fail(e)
                   case pending(): return Promise::fail("crypt: fernet pending\n")
                   case ok(got):   got
-    if body.size < 57 or body.data[0] != (128 as char):
+    if body.size < 57:
+        return Promise::fail("crypt: bad fernet token\n")
+    if body.data[0] != (128 as char):
         return Promise::fail("crypt: bad fernet token\n")
     sign String = raw.substr(0, 16)
     secret String = raw.substr(16, 16)

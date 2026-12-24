@@ -1,17 +1,20 @@
 // back to the watch loop: it waits for the next read or write
 fn restPeer(at i32):
     self.lock.lock()
-    if at >= 0 and at < self.peerCount and self.peerMem[at].live:
-        self.peerMem[at].busy = False
+    if at >= 0:
+        if at < self.peerCount:
+            if self.peerMem[at].live:
+                self.peerMem[at].busy = False
     self.lock.unlock()
     self.poke()
 
 fn dropPeer(at i32):
     self.lock.lock()
-    if at >= 0 and at < self.peerCount:
-        if self.peerMem[at].fd >= 0:
-            self.watch.drop(self.peerMem[at].fd)
-        self.peerMem[at].close()
+    if at >= 0:
+        if at < self.peerCount:
+            if self.peerMem[at].fd >= 0:
+                self.watch.drop(self.peerMem[at].fd)
+            self.peerMem[at].close()
     self.lock.unlock()
     self.poke()
 

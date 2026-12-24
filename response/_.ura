@@ -46,6 +46,9 @@ struct Response:
     pub fn locked() Response:
         return Response::status(Http::Status::locked)
 
+    pub fn tooMany() Response:
+        return Response::status(Http::Status::tooMany)
+
     pub fn methodNotAllowed() Response:
         return Response::status(Http::Status::methodNotAllowed)
 

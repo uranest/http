@@ -31,7 +31,9 @@ fn wireChecks():
     jar = jar.cookie("bad name", "x")
     jar = jar.secureCookie("tok", "a\r\nb")
     jarWire String = jar.bytes()
-    test::holds("cookie value loses ; and spaces", jarWire, "Set-Cookie: sid=abcDomain=evil.example; Path=/; HttpOnly; SameSite=Lax\r\n")
+    test::holds("cookie value loses ; and spaces", jarWire,
+        "Set-Cookie: sid=abcDomain=evil.example; Path=/; "
+        "HttpOnly; SameSite=Lax\r\n")
     test::lacks("cookie cannot add attributes", jarWire, "; Domain=evil")
     test::lacks("bad cookie name is left out", jarWire, "bad name")
     test::holds("secure cookie stays on its line", jarWire, "Set-Cookie: tok=ab; Path=/; HttpOnly; Secure; SameSite=Lax\r\n")

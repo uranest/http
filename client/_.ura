@@ -32,16 +32,18 @@ struct Client:
     cookies Map<String, String>
 
     pub fn tcp(host String, port i32) Client:
-        client Client
-        client.kind = Target::TCP
-        client.host = host
-        client.port = port
-        client.fd = -1
-        client.verify = True
-        client.hops = 8
-        client.headers = Map::new()
-        client.cookies = Map::new()
-        return client
+        heads Map<String, String> = Map::new()
+        jars Map<String, String> = Map::new()
+        return {
+            kind: Target::TCP,
+            host: host,
+            port: port,
+            fd: -1,
+            verify: True,
+            hops: 8,
+            headers: heads,
+            cookies: jars
+        }
 
     pub fn tls(host String, port i32) Client:
         client Client = Client::tcp(host, port)
@@ -51,23 +53,17 @@ struct Client:
         return client
 
     pub fn unix(path String) Client:
-        client Client
-        client.kind = Target::UNIX
-        client.path = path
-        client.fd = -1
-        client.verify = True
-        client.hops = 0
-        client.headers = Map::new()
-        client.cookies = Map::new()
-        return client
-
-    pub fn backend(fd i32) Client:
-        client Client
-        client.kind = Target::BACKEND
-        client.fd = fd
-        client.headers = Map::new()
-        client.cookies = Map::new()
-        return client
+        heads Map<String, String> = Map::new()
+        jars Map<String, String> = Map::new()
+        return {
+            kind: Target::UNIX,
+            path: path,
+            fd: -1,
+            verify: True,
+            hops: 0,
+            headers: heads,
+            cookies: jars
+        }
 
     use "./call"
 

@@ -23,9 +23,6 @@ fn json(body String) Http::Response:
 fn json(node Json) Http::Response:
     return self.writeJson(node.encode())
 
-fn json(body Http::JsonReply) Http::Response:
-    return self.writeJson(jsonReply(&body).encode())
-
 fn reply(body &Http::JsonReply) Http::Response:
     return self.writeJson(jsonReply(body).encode())
 
@@ -37,22 +34,16 @@ fn text(body String) Http::Response:
 fn file(path String) Http::Response:
     file File = match File::open(path):
                 case fail(_):
-                    return Http::Response::status(Http::Status::notFound)
-                        .html("not found\n")
+                    return Http::Response::notFound().html("not found\n")
                 case pending():
-                    return Http::Response::status(
-                        Http::Status::internalError
-                    ).html("pending\n")
+                    return Http::Response::internalError().html("pending\n")
                 case ok(got): got
     body String = match file.readfull():
                   case fail(_):
-                      return Http::Response::status(Http::Status::notFound)
-                          .html("not found\n")
+                      return Http::Response::notFound().html("not found\n")
                   case pending():
-                      return Http::Response::status(
-                          Http::Status::internalError
-                      ).html("pending\n")
+                      return Http::Response::internalError().html("pending\n")
                   case ok(text): text
-    res Http::Response = Http::Response::status(Http::Status::ok).text(body)
+    res Http::Response = Http::Response::ok().text(body)
     res.mime = mimeOf(path)
     return res

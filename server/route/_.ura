@@ -82,9 +82,13 @@ fn matchParams(pattern String, path String, params &Map<String, String>) bool:
     found Map<String, String> = Map::new()
     for i in Range::new(0, want.size):
         part String = want[i]
-        if part.size > 0 and part.data[0] == ':':
-            name String = part.substr(1, part.size - 1)
-            found.put(name, got[i])
+        if part.size > 0:
+            if part.data[0] == ':':
+                name String = part.substr(1, part.size - 1)
+                found.put(name, got[i])
+            else:
+                if part != got[i]:
+                    return False
         else:
             if part != got[i]:
                 return False
