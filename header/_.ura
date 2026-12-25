@@ -17,12 +17,7 @@ fn headerKey(name String) String:
     return name.trim().lower()
 
 fn headerGet(bag &Map<String, String>, name String) String:
-    empty String
-    match bag.get(headerKey(name)):
-        case some(value):
-            return value
-        case none():
-            return empty
+    return bag.get(headerKey(name)) ? ""
 
 fn headerHas(bag &Map<String, String>, name String) bool:
     return bag.contains(headerKey(name))
@@ -37,14 +32,14 @@ fn headerAdd(bag &Map<String, String>, name String, value String):
     key String = headerKey(name)
     if key.size == 0:
         return
-    match bag.get(key):
-        case some(prev):
-            if key == "cookie":
-                bag.put(key, $"{prev}; {value}")
-            else:
-                bag.put(key, $"{prev}, {value}")
-        case none():
-            bag.put(key, value)
+    if bag.contains(key):
+        prev String = bag.get(key) ? ""
+        if key == "cookie":
+            bag.put(key, $"{prev}; {value}")
+        else:
+            bag.put(key, $"{prev}, {value}")
+    else:
+        bag.put(key, value)
 
 fn hexNibble(c char) i32:
     if c >= '0' and c <= '9':

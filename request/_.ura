@@ -34,12 +34,7 @@ struct Request:
         return headerGet(&self.params, name)
 
     fn query(name String) String:
-        empty String
-        match self.args.get(name):
-            case some(value):
-                return value
-            case none():
-                return empty
+        return self.args.get(name) ? ""
 
     fn hasQuery(name String) bool:
         return self.args.contains(name)
