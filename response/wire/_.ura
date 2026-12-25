@@ -41,11 +41,10 @@ fn bytes() String:
             continue
         if not headerToken(name):
             continue
-        match self.headers.get(name):
-            case some(value):
-                line String = $"{name}: {headerSafe(value)}\r\n"
-                out.join($line)
-            case none():
+        if self.headers.contains(name):
+            value String = self.headers.get(name) ? ""
+            line String = $"{name}: {headerSafe(value)}\r\n"
+            out.join($line)
     for j in Range::new(0, self.cookies.size):
         cookieLine String = $"Set-Cookie: {self.cookies[j]}\r\n"
         out.join($cookieLine)

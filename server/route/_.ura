@@ -95,10 +95,8 @@ fn matchParams(pattern String, path String, params &Map<String, String>) bool:
     params.clear()
     names Array<String> = found.order()
     for i in Range::new(0, names.size):
-        match found.get(names[i]):
-            case some(value):
-                params.put(names[i], value)
-            case none():
+        if found.contains(names[i]):
+            params.put(names[i], found.get(names[i]) ? "")
     return True
 
 fn find(method String, path String) i32:

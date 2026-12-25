@@ -40,12 +40,10 @@ fn startWorkers(n i32) Status:
 
 fn workerCount() i32:
     n i32 = os::cpuCount()
-    match env::get("HTTPWORKERS"):
-        case some(value):
-            got i32 = value.to<i32>()
-            if got > 0:
-                n = got
-        case none():
+    workers String = env::get("HTTPWORKERS") ? ""
+    got i32 = workers.to<i32>()
+    if got > 0:
+        n = got
     if n < 1:
         n = 1
     if n > 64:
